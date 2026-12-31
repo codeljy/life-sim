@@ -30,18 +30,35 @@ const EFFECT_META = {
 
 const EFFECT_ORDER = ['knowledge', 'intel', 'body', 'eq', 'charm', 'will', 'mood', 'stress', 'familyRel', 'friendRel'];
 
-/* ---------- 成长阶梯：属性不是一口气长到 100 的 ----------
- * 五维（智力/体质/情商/魅力/毅力）视为「到成年为止的能力」，100 是成年后的天花板。
- * 每个学段有自己的上限，升入下一学段才解锁；同时越往后，单次事件能带来的成长越小。
- * 这样小学、初中、高中、大学各有一段看得见的成长，而不是小学毕业就快封顶。
+/* ---------- 成长阶梯：五维按学段解锁上限，成年后还会随年龄回落 ----------
+ * 标度是 0–200 的“能力尺”，不是 0–100 的考试分：
+ *   60–80  普通人、普通孩子
+ *   100    优秀的成年人（需要长期投入才到得了）
+ *   140+   行业里拔尖的水平
+ *   180–200 天赋与苦功都到顶，极少有人能企及
+ * 所以 100 不是天花板，大多数人一辈子也会有那么一两项到不了 100。
+ * 每个学段只解锁一部分上限，升入下一学段才继续长；越往后单次成长越小。
+ * 人到中年以后，有些属性见顶回落（AGING_RULES），不舍得练就会悄悄掉。
  */
-const STAGE_NAMES = ['小学', '初中', '高中', '大学', '工作'];
-const STAGE_CAPS = [70, 80, 88, 94, 100];        // 各学段的属性上限（小学 → 工作）
-const STAGE_DECAY = [0.42, 0.4, 0.28, 0.18, 0.15]; // 各学段的成长系数（小学 → 工作）
+const MAX_STAT = 200;
+const STAGE_NAMES = ['小学', '初中', '高中', '大学', '工作', '中年', '晚年'];
+const STAGE_CAPS = [85, 105, 125, 145, 160, 175, 185];     // 各学段的属性上限（小学 → 晚年）
+const STAGE_DECAY = [0.3, 0.26, 0.2, 0.15, 0.11, 0.07, 0.04]; // 各学段的成长系数（小学 → 晚年）
 const SOFT_ZONE = 12;                            // 距离上限这么多点以内时，成长开始变慢
-const STAT_BASE = 44;                            // 新标度下的「起点基准」，替代原来的 50
+const STAT_BASE = 50;                            // 「看发挥」与门槛的基准点
 const INIT_STAT_MIN = 34;                        // 出生时五维的随机范围（+家庭/性格修正）
 const INIT_STAT_MAX = 54;
+
+// 年龄与退化：6 岁入学，每升一学年长一岁
+const AGE_START = 6;
+// 每项属性的巅峰年龄与年退化速度（只在年龄超过巅峰后生效）
+const AGING_RULES = {
+  intel: { peak: 30, rate: 0.75 },  // 脑力反应：30 岁后缓慢变慢
+  body:  { peak: 24, rate: 1.0 },   // 体能：25 岁后开始下滑，越老越快
+  eq:    { peak: 55, rate: 0.25 },  // 情商：越活越明白，很晚才退化
+  charm: { peak: 26, rate: 0.65 },  // 外形：26 岁后慢慢变化
+  will:  { peak: 42, rate: 0.4 }    // 冲劲：42 岁后渐减
+};
 
 // 年级 → 学段下标：小学 1-6、初中 7-9、高中 10-12、大学 13-16、工作 17+
 function stageIndex(grade) {
@@ -52,9 +69,48 @@ function stageIndex(grade) {
   if (g <= 16) return 3;
   return 4;
 }
+// 年龄 → 学段下标（工作后按年龄继续细分：17+ 22 岁前后 → 工作，中年 40+，晚年 60+）
+function stageByAge(age) {
+  if (age <= 12) return 0;
+  if (age <= 15) return 1;
+  if (age <= 18) return 2;
+  if (age <= 22) return 3;
+  if (age < 40) return 4;
+  if (age < 60) return 5;
+  return 6;
+}
 function statCap(grade) { return STAGE_CAPS[Math.min(stageIndex(grade), STAGE_CAPS.length - 1)]; }
 function stageDecay(grade) { return STAGE_DECAY[Math.min(stageIndex(grade), STAGE_DECAY.length - 1)]; }
 function round1(n) { return Math.round(n * 10) / 10; }
+
+/**
+ * 每年一次（升学年时）的属性退化：年龄超过各项巅峰后，按规则逐年下滑。
+ * 返回实际变化（用于提示/记录）。小学阶段（6–12 岁）不会触发。
+ */
+function applyAging(s) {
+  const age = s.age != null ? s.age : AGE_START + ((s.grade || 1) - 1);
+  const diffs = [];
+  for (const key of STAT_KEYS) {
+    const rule = AGING_RULES[key];
+    if (!rule) continue;
+    const over = age - rule.peak;
+    if (over <= 0) continue;
+    const cur = s.stats[key];
+    const cap = STAGE_CAPS[Math.min(stageByAge(age), STAGE_CAPS.length - 1)];
+    // 越老掉得越快；带一点随机波动，避免所有人同年一起掉
+    const raw = rule.rate * (0.45 + over / 32) * (0.7 + Math.random() * 0.6);
+    let loss = Math.floor(raw) + (Math.random() < raw - Math.floor(raw) ? 1 : 0);
+    if (loss <= 0) continue;
+    const floor = Math.min(cur, 15);
+    const next = clamp(round1(cur - loss), floor, Math.min(cap, MAX_STAT));
+    const applied = round1(next - cur);
+    if (applied < 0) {
+      s.stats[key] = next;
+      diffs.push(makeDiff(key, applied));
+    }
+  }
+  return diffs;
+}
 
 let state = null;
 let pendingBirth = null;
@@ -208,6 +264,7 @@ function createInitialState(birth) {
     talent: birth.talent,
     quirk: birth.quirk,
     grade: 1,
+    age: AGE_START,
     week: 1,
     stamina: maxStamina,
     maxStamina,
@@ -265,7 +322,7 @@ function familyRisk() {
 function placeRisk(place) {
   const s = state;
   let r = place.riskBase
-        + (88 - s.stats.body) / 100 * 0.25
+        + (95 - s.stats.body) / 100 * 0.25
         + (s.stats.mood < 40 ? 0.15 : 0)
         + (s.stats.stress > 70 ? 0.08 : 0);
   if (place.fit.includes(s.personality.id)) r -= 0.08;
@@ -539,7 +596,7 @@ function buildReaction(score, s) {
 /* ==========================================================================
    存档
    ========================================================================== */
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 function saveGame() {
   try {
     if (!state || !state.introDone || state.finished) return;
@@ -854,18 +911,33 @@ function onEndWeek() {
   startExam();
 }
 
+/* 期末考试：分数构成。属性基准随标度上调（STAT_BASE），权重相应减小，保证分数仍在 0–100 */
+const EXAM_BASE = 26;
+const EXAM_K_KNOW = 0.5;
+const EXAM_K_INTEL = 0.12;
+const EXAM_K_WILL = 0.09;
+const EXAM_K_MOOD = 0.06;
+const EXAM_FREE_STRESS = 55;
+const EXAM_K_STRESS = 0.14;
+
+function examParts(s) {
+  const masteryPart = clamp(Math.round(s.mastery || 0), 0, 8);
+  const kPart = Math.round(Math.min(100, s.stats.knowledge) * EXAM_K_KNOW);
+  const iPart = Math.round((s.stats.intel - STAT_BASE) * EXAM_K_INTEL);
+  const wPart = Math.round((s.stats.will - STAT_BASE) * EXAM_K_WILL);
+  const mPart = Math.round((s.stats.mood - 50) * EXAM_K_MOOD);
+  const stPart = -Math.round(Math.max(0, s.stats.stress - EXAM_FREE_STRESS) * EXAM_K_STRESS);
+  const tPart = s.talent.id === 'brave' ? 3 : 0;
+  const base = EXAM_BASE;
+  const total = base + masteryPart + kPart + iPart + wPart + mPart + stPart + tPart;
+  return { base, masteryPart, kPart, iPart, wPart, mPart, stPart, tPart, total };
+}
+
 function startExam() {
   const s = state;
-  const EXAM_BASE = 26;
-  const kPart = Math.round(Math.min(100, s.stats.knowledge) * 0.5);
-  const masteryPart = clamp(Math.round(s.mastery || 0), 0, 8);
-  const iPart = Math.round((s.stats.intel - STAT_BASE) * 0.2);
-  const wPart = Math.round((s.stats.will - STAT_BASE) * 0.12);
-  const mPart = Math.round((s.stats.mood - 50) * 0.06);
-  const stPart = -Math.round(Math.max(0, s.stats.stress - 55) * 0.14);
-  const tPart = s.talent.id === 'brave' ? 3 : 0;
+  const parts = examParts(s);
   const luckPart = randInt(-4, 4) + (s.talent.id === 'lucky' ? 1 : 0);
-  const raw = EXAM_BASE + masteryPart + kPart + iPart + wPart + mPart + stPart + tPart + luckPart;
+  const raw = parts.total + luckPart;
   const score = clamp(Math.round(raw), 0, 100);
   const rating = ratingInfo(score);
   const rank = Math.max(1, Math.min(CLASS_SIZE, Math.round(CLASS_SIZE + 1 - Math.pow(score / 100, 1.35) * (CLASS_SIZE - 1))));
@@ -910,7 +982,7 @@ function startExam() {
     reaction,
     reactionDiffs,
     vacationDiffs,
-    breakdown: { base: EXAM_BASE, masteryPart, kPart, iPart, wPart, mPart, stPart, tPart, luckPart },
+    breakdown: Object.assign({}, parts, { luckPart }),
     newFriend,
     newFriendNote,
     nextGrade: s.grade < 6 ? s.grade + 1 : null
@@ -931,7 +1003,11 @@ function onExamContinue() {
   }
 
   const oldStage = stageIndex(state.grade);
+  const oldCap = statCap(state.grade);
   state.grade += 1;
+  state.age = (state.age || AGE_START) + 1;
+  // 长大一岁：过了巅峰期的属性会自然回落（小学/中学阶段不会触发）
+  applyAging(state);
   state.week = 1;
   state.stamina = state.maxStamina;
   state.weekLog = [];
@@ -942,7 +1018,7 @@ function onExamContinue() {
   renderGame();
   showScreen('game');
   saveGame();
-  if (stageIndex(state.grade) !== oldStage) {
+  if (oldCap !== statCap(state.grade)) {
     showToast(`升入${GRADE_NAMES[state.grade]} · 五维上限解锁到 ${statCap(state.grade)} 🎉`);
   } else {
     showToast(`升入${GRADE_NAMES[state.grade]} · 新的一周开始啦 ⚡`);
@@ -999,20 +1075,20 @@ function buildGraduation(s) {
 
   let title = '闪闪发光的小学生';
   if (avg >= 90 && core.intel >= 66) title = '文曲星下凡';
-  else if (STAT_KEYS.every(k => core[k] >= 62) && avg >= 80) title = '六边形小学生';
+  else if (STAT_KEYS.every(k => core[k] >= 58) && avg >= 82) title = '六边形小学生';
   else if (avg >= 86 && core.intel >= 63) title = '小学霸';
   else if (avgRel >= 68 && (totals.friend || 0) >= 20) title = '孩子王';
   else if (s.familyRel >= 85) title = '家里的小太阳';
-  else if (core.body >= 66) title = '操场小霸王';
-  else if (core.charm >= 68) title = '人群里的发光体';
+  else if (core.body >= 68) title = '操场小霸王';
+  else if (core.charm >= 74) title = '人群里的发光体';
   else if (s.stats.mood >= 70 && s.stats.stress <= 45) title = '快乐小狗';
-  else if (avg >= 78) title = '稳步前进的小学霸';
+  else if (avg >= 80) title = '稳步前进的小学霸';
 
   const tags = [];
   const addTag = (icon, text) => { if (!tags.some(t => t.text === text)) tags.push({ icon, text }); };
   if (avg >= 88) addTag('🏆', '学霸预备役');
-  else if (avg >= 76) addTag('📈', '稳步前进');
-  else if (avg >= 62) addTag('🌱', '潜力股');
+  else if (avg >= 78) addTag('📈', '稳步前进');
+  else if (avg >= 64) addTag('🌱', '潜力股');
   else addTag('🐢', '大器晚成');
 
   if (avgRel >= 68) addTag('🤝', '社交小达人');
@@ -1023,14 +1099,14 @@ function buildGraduation(s) {
   if (s.familyRel >= 80) addTag('🏠', '家里的小太阳');
   else if (s.familyRel >= 62) addTag('🍲', '恋家的小孩');
 
-  if (core.body >= 66) addTag('🏃', '操场小霸王');
-  else if (core.body >= 59) addTag('🌿', '活力满满');
+  if (core.body >= 68) addTag('🏃', '操场小霸王');
+  else if (core.body >= 58) addTag('🌿', '活力满满');
 
-  if (core.intel >= 65) addTag('🧠', '小诸葛');
-  else if (core.intel >= 57) addTag('📚', '爱动脑筋');
+  if (core.intel >= 68) addTag('🧠', '小诸葛');
+  else if (core.intel >= 60) addTag('📚', '爱动脑筋');
 
-  if (core.will >= 65) addTag('🧗', '坚持小达人');
-  if (core.charm >= 67) addTag('✨', '人群焦点');
+  if (core.will >= 68) addTag('🧗', '坚持小达人');
+  if (core.charm >= 74) addTag('✨', '人群焦点');
   if (s.stats.mood >= 68 && s.stats.stress <= 45) addTag('🌈', '心态超好');
   if ((totals.study || 0) >= 30) addTag('📖', '课桌前的钉子户');
   if ((totals.place || 0) >= 18) addTag('🗺️', '闲不住的探索家');

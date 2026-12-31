@@ -99,9 +99,10 @@ function fmtStat(v) {
 function coreStatRow(k, value, cap) {
   const m = STAT_META[k];
   const limit = cap == null ? statCap(state ? state.grade : 1) : cap;
+  // 进度条按 0–MAX_STAT（200）的真实刻度画，短一点是正常的：这是在“一辈子能长多高”的尺子上看位置
   return `<div class="stat-row" style="--c:${m.color};--csoft:${m.soft}">
-    <div class="stat-row-head"><span><i class="stat-ico">${m.icon}</i>${m.label}</span><b title="当前学段上限 ${limit}">${fmtStat(value)}<small class="cap-of">/${limit}</small></b></div>
-    <div class="bar stat-bar"><i style="width:${clamp(value, 0, 100)}%"></i><span class="cap-mark" style="left:${limit}%"></span></div>
+    <div class="stat-row-head"><span><i class="stat-ico">${m.icon}</i>${m.label}</span><b title="当前 ${fmtStat(value)} · 本学段上限 ${limit} · 上限会随学段解锁">${fmtStat(value)}<small class="cap-of">/${limit}</small></b></div>
+    <div class="bar stat-bar"><i style="width:${clamp(value / MAX_STAT * 100, 0, 100)}%"></i><span class="cap-mark" style="left:${clamp(limit / MAX_STAT * 100, 0, 100)}%" title="本学段上限 ${limit}"></span></div>
   </div>`;
 }
 
@@ -213,7 +214,7 @@ function renderBirth() {
           </div>
           <p class="personality-desc">${p.desc}</p>
           <div class="stat-list">${statRows}</div>
-          <p class="cap-hint">🌱 五维是 6 岁时的起点，小学阶段上限为 ${statCap(1)}。升入初中、高中、大学后上限逐级解锁（${STAGE_CAPS.slice(0, 4).join(' → ')} → ${STAGE_CAPS[4]}）。</p>
+          <p class="cap-hint">🌱 五维是 6 岁时的起点，小学阶段上限为 ${statCap(1)}。升入初中、高中、大学后上限逐级解锁（${STAGE_CAPS.slice(0, 4).join(' → ')} → ${STAGE_CAPS[4]}），整条尺子到 ${MAX_STAT}。100 是很优秀的成年人，多数人一辈子总有几项到不了；中年以后有些属性还会随年龄回落。</p>
           <div class="self-state-row">
             <span>😊 初始心情 <b>${b.stats.mood}</b></span>
             <span>😮‍💨 初始压力 <b>${b.stats.stress}</b></span>
@@ -621,7 +622,7 @@ function renderExamModal() {
     ? `<div class="exam-news"><span>🎒</span><div>${ex.newFriendNote}和你性格的契合度是 ${ex.newFriend.compat}%（${compatWord(ex.newFriend.compat)}）。</div></div>`
     : '';
   const capNote = isFinal
-    ? `<div class="cap-unlock-note">🌱 小学阶段五维上限 ${statCap(6)}。升入初中后解锁到 ${STAGE_CAPS[1]}，高中 ${STAGE_CAPS[2]}、大学 ${STAGE_CAPS[3]}，直到成年后的 ${STAGE_CAPS[4]}。</div>`
+    ? `<div class="cap-unlock-note">🌱 小学阶段五维上限 ${statCap(6)}。升入初中后解锁到 ${STAGE_CAPS[1]}，高中 ${STAGE_CAPS[2]}、大学 ${STAGE_CAPS[3]}，工作后 ${STAGE_CAPS[4]}。尺子一共长 ${MAX_STAT}——100 已是很优秀的成年人，大多数人总有几项一辈子到不了；中年以后体质、魅力、脑力等还会慢慢回落。</div>`
     : '';
 
   setModal(`<div class="exam-paper">
@@ -740,7 +741,7 @@ function renderEnd() {
 
   const coreRows = STAT_KEYS.map(k => {
     const m = STAT_META[k];
-    return `<div class="grad-core-row"><span>${m.icon} ${m.label}</span><div class="bar"><i style="width:${clamp(s.stats[k], 0, 100)}%;background:${m.color}"></i></div><b>${fmtStat(s.stats[k])}</b></div>`;
+    return `<div class="grad-core-row"><span>${m.icon} ${m.label}</span><div class="bar"><i style="width:${clamp(s.stats[k] / MAX_STAT * 100, 0, 100)}%;background:${m.color}"></i></div><b>${fmtStat(s.stats[k])}</b></div>`;
   }).join('');
 
   const friendRows = s.friends.map(f => {
@@ -831,7 +832,7 @@ function renderEnd() {
       </div>
     </article>
 
-    <p class="grad-note">人生模拟器 · 第一章「小学时代」完 · 感谢游玩这个 Demo<br>下一站初中：五维上限将解锁到 ${statCap(7)}（${STAGE_CAPS.slice(0, 4).join(' → ')} → ${STAGE_CAPS[4]}）<br>职高 / 普高、大学、研究生、博士…… 我们下一章见。</p>
+    <p class="grad-note">人生模拟器 · 第一章「小学时代」完 · 感谢游玩这个 Demo<br>下一站初中：五维上限将解锁到 ${statCap(7)}（${STAGE_CAPS.slice(0, 4).join(' → ')} → ${STAGE_CAPS[4]}，满格 ${MAX_STAT}）<br>成年后有些属性还会随年龄慢慢回落——巅峰要趁早。职高 / 普高、大学、研究生、博士…… 我们下一章见。</p>
   </div>`;
 
   document.getElementById('end-content').innerHTML = html;
@@ -898,6 +899,7 @@ window.__lifeSim = {
   rollBirth, createInitialState, pickEvent, studyMult, applyEffects,
   gambleChance, gambleStatLabel,
   friendRisk, familyRisk, placeRisk, riskInfo, eventWeight,
-  statCap, stageIndex, stageDecay, STAGE_CAPS, STAGE_DECAY,
+  statCap, stageIndex, stageDecay, STAGE_CAPS, STAGE_DECAY, MAX_STAT, STAT_BASE, AGE_START,
+  AGING_RULES, applyAging, examParts,
   buildReaction, buildGraduation, saveGame, loadSave, clearSave
 };

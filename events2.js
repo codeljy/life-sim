@@ -176,7 +176,7 @@ const PLACE_EVENTS = [
   },
   {
     id: 'court_sprain', type: 'place', place: 'court', title: '扭伤脚踝', icon: '🦶', weight: 6, minGrade: 1, maxGrade: 6, valence: -1, auto: true,
-    when: (s) => s.stats.body < 54,
+    when: (s) => s.stats.body < 58,
     desc: '你跳起来抢篮板，落地时脚下一歪，脚踝传来一阵钻心的疼。你抱着脚坐在场边，冷汗一下子冒了出来。',
     effects: { mood: -5, stress: 3 },
     result: '保安室的阿姨给你抹了点药油，疼得你直抽气。接下来好几天，你走路都一瘸一拐的。'
