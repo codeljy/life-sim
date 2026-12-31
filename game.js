@@ -4,9 +4,10 @@
 
 'use strict';
 
-// 五维（面板常驻） + 晶体智力（工作后才解锁的第六项）
+// 五维（小学到中学的面板常驻） + 能力属性（大学 / 工作后逐项解锁）
 const CORE_KEYS = ['intel', 'body', 'eq', 'charm', 'will'];
-const STAT_KEYS = ['intel', 'body', 'eq', 'charm', 'will', 'crystal'];
+const ABILITY_KEYS = ['pro', 'create', 'craft', 'biz'];
+const STAT_KEYS = ['intel', 'body', 'eq', 'charm', 'will', 'pro', 'create', 'craft', 'biz'];
 
 const STAT_META = {
   intel:   { key: 'intel',   label: '智力', icon: '🧠', color: '#4f7fa3', soft: '#e3eff6',
@@ -14,13 +15,19 @@ const STAT_META = {
   body:    { key: 'body',    label: '体质', icon: '💪', color: '#5c886c', soft: '#e3efe2',
              note: '天赋固定最终上限。常运动才保得住：一年运动太少会回落（有兜底值）；体质差时学习效率打折，硬学还容易生病。' },
   eq:      { key: 'eq',      label: '情商', icon: '🫶', color: '#d97958', soft: '#fbe7df',
-             note: '动态值，没有天赋上限：每个阶段的上限人人一样，起跑线看家庭与性格。像晶体智力一样，很晚才回落。' },
+             note: '动态值，没有天赋上限：每个阶段的上限人人一样，起跑线看家庭与性格。越活越明白，很晚才回落。' },
   charm:   { key: 'charm',   label: '魅力', icon: '✨', color: '#c28727', soft: '#f9ecd0',
              note: '天赋固定最终上限。越活跃、越被看见越能保持；长期不社交会回落（有兜底值）。' },
   will:    { key: 'will',    label: '毅力', icon: '🧗', color: '#7a5a7d', soft: '#efe6f0',
              note: '动态值，没有天赋上限：每个阶段的上限人人一样，起跑线看家庭与性格。' },
-  crystal: { key: 'crystal', label: '晶体智力', icon: '💎', color: '#b08a3e', soft: '#f6efd9', locked: true,
-             note: '词汇、常识、经验与专业积累。工作后解锁，中年还在增长，晚年才慢慢回落。' }
+  pro:     { key: 'pro',     label: '专业力', icon: '📐', color: '#4f7fa3', soft: '#e3eff6', locked: true,
+             note: '把专业知识用出来的能力。大学后解锁：学什么专业，就更擅长什么。' },
+  create:  { key: 'create',  label: '创造力', icon: '🎨', color: '#c28727', soft: '#f9ecd0', locked: true,
+             note: '审美、点子，把想法做成东西的本事。大学后解锁，长期积累。' },
+  craft:   { key: 'craft',   label: '手艺', icon: '🔧', color: '#5c886c', soft: '#e3efe2', locked: true,
+             note: '动手实操、把事做漂亮的本事。工作后解锁，靠练、靠经验。' },
+  biz:     { key: 'biz',     label: '经营力', icon: '💼', color: '#d97958', soft: '#fbe7df', locked: true,
+             note: '买卖、管理、让事情转起来的能力。工作后解锁，做生意、带团队都用得上。' }
 };
 
 const EFFECT_META = {
@@ -30,7 +37,10 @@ const EFFECT_META = {
   eq:        { label: '情商', icon: '🫶' },
   charm:     { label: '魅力', icon: '✨' },
   will:      { label: '毅力', icon: '🧗' },
-  crystal:   { label: '晶体智力', icon: '💎' },
+  pro:       { label: '专业力', icon: '📐' },
+  create:    { label: '创造力', icon: '🎨' },
+  craft:     { label: '手艺', icon: '🔧' },
+  biz:       { label: '经营力', icon: '💼' },
   mood:      { label: '心情', icon: '😊' },
   stress:    { label: '压力', icon: '😮‍💨' },
   familyRel: { label: '家人亲密', icon: '🏠' },
@@ -38,15 +48,18 @@ const EFFECT_META = {
   mastery:   { label: '融会贯通', icon: '🎯' }
 };
 
-const EFFECT_ORDER = ['knowledge', 'intel', 'body', 'eq', 'charm', 'will', 'crystal', 'mood', 'stress', 'familyRel', 'friendRel'];
+const EFFECT_ORDER = ['knowledge', 'intel', 'body', 'eq', 'charm', 'will', 'pro', 'create', 'craft', 'biz', 'mood', 'stress', 'familyRel', 'friendRel'];
 
 /* ---------- 成长规则：属性按“天赋 / 动态”分两类，上限各不相同 ----------
  * 标度是 0–200 的能力尺（60–80 普通人，100 很优秀的成年人，140+ 拔尖，180–200 极少有人企及）。
  *   · 天赋型（智力 / 体质 / 魅力）：出生时就固定“最终上限”，抽到多少就是多少——
  *     上限越高 = 这方面天赋越好；再被阶段解锁表卡住，升入下一学段才继续往天赋上限长。
- *   · 动态型（情商 / 毅力 / 晶体智力）：没有天赋之说，每个阶段的上限人人相同，
+ *   · 动态型（情商 / 毅力 / 能力属性）：没有天赋之说，每个阶段的上限人人相同，
  *     只是起跑线不同（家庭、性格给的初始值不一样）。
- *   · 晶体智力：工作阶段才解锁（小学到大学阶段不显示成长）。
+ *   · 能力属性（长大后解锁）：
+ *       大学 —— 专业力（学什么专业就更擅长什么）、创造力（审美与点子）
+ *       工作 —— 手艺（动手实操）、经营力（买卖与管理）
+ *     工作后还会按行业积累「行业经验」（IT / 医疗 / 教育 / 制造 / 餐饮 / 文创 / 商贸…）。
  * 属性提升一律是整数（+1 / +2），期望收益由 学段成长系数 × 离上限远近 决定。
  */
 const MAX_STAT = 200;
@@ -63,8 +76,9 @@ const TALENT_STATS = ['intel', 'body', 'charm'];
 const TALENT_CAP_MIN = 62;
 const TALENT_CAP_BASE_MAX = 120;                 // 基础抽取上限（天赋卡再往上加）
 const TALENT_CAP_HARD_MAX = 132;
-const FINAL_CAP_DYNAMIC = STAGE_CAPS[STAGE_CAPS.length - 1]; // 情商 / 毅力 / 晶体智力的最终上限（人人一样）
-const CRYSTAL_UNLOCK_STAGE = 4;                  // 晶体智力：工作阶段（学段下标 4）才解锁
+const FINAL_CAP_DYNAMIC = STAGE_CAPS[STAGE_CAPS.length - 1]; // 情商 / 毅力 / 能力属性的最终上限（人人一样）
+// 能力属性在哪个学段解锁：大学（学段 3）→ 专业力 / 创造力；工作（学段 4）→ 手艺 / 经营力
+const ABILITY_UNLOCK = { pro: 3, create: 3, craft: 4, biz: 4 };
 
 // 兜底值：体质、魅力再怎么跌落也有个底，不会一直掉到 0
 const FLOOR_STAT = { body: 20, charm: 28 };
@@ -77,8 +91,11 @@ const AGING_RULES = {
   body:    { peak: 24, rate: 1.0 },  // 体能：25 岁后下滑，越老越快
   charm:   { peak: 26, rate: 0.65 }, // 外形：26 岁后慢慢变化
   will:    { peak: 42, rate: 0.4 },  // 冲劲：42 岁后渐减
-  eq:      { peak: 58, rate: 0.25 }, // 情商像晶体智力：越活越明白，很晚才退化
-  crystal: { peak: 58, rate: 0.3 }   // 晶体智力：中年还在涨，晚年才回落
+  eq:      { peak: 58, rate: 0.25 }, // 情商：越活越明白，很晚才退化
+  pro:     { peak: 52, rate: 0.25 }, // 专业力：经验越攒越厚，晚年才回落
+  create:  { peak: 38, rate: 0.4 },  // 创造力：中年后慢慢收
+  craft:   { peak: 45, rate: 0.45 }, // 手艺：熟能生巧，但体力跟不上了会退
+  biz:     { peak: 55, rate: 0.25 }  // 经营力：越做越精，很晚才回落
 };
 
 // 活力维护：一学年里运动 / 出门社交太少，体质、魅力会向兜底值回落
@@ -108,10 +125,14 @@ function stageByAge(age) {
   return 6;
 }
 function stageUnlock(grade) { return STAGE_CAPS[Math.min(stageIndex(grade), STAGE_CAPS.length - 1)]; }
-/** 当前阶段上限：天赋型 = min(天赋最终上限, 阶段解锁)；情商 / 毅力 = 阶段解锁；晶体智力工作前为 0（未解锁） */
+/** 能力属性的解锁学段（未解锁返回 0） */
+function unlockStageFor(key) { return ABILITY_UNLOCK[key] != null ? ABILITY_UNLOCK[key] : 0; }
+/** 当前阶段上限：天赋型 = min(天赋最终上限, 阶段解锁)；情商 / 毅力 = 阶段解锁；能力属性未到解锁学段前为 0 */
 function statCapFor(caps, key, grade) {
-  if (key === 'crystal') return stageIndex(grade) >= CRYSTAL_UNLOCK_STAGE ? stageUnlock(grade) : 0;
   const unlock = stageUnlock(grade);
+  if (ABILITY_KEYS.includes(key)) {
+    return stageIndex(grade) >= ABILITY_UNLOCK[key] ? unlock : 0;
+  }
   if (TALENT_STATS.includes(key)) {
     const finalCap = (caps && caps[key] != null) ? caps[key] : FINAL_CAP_DYNAMIC;
     return Math.min(unlock, finalCap);
@@ -177,7 +198,7 @@ function applyAging(s) {
   for (const key of STAT_KEYS) {
     const rule = AGING_RULES[key];
     if (!rule) continue;
-    if (key === 'crystal' && statCapFor(s.finalCaps, key, s.grade) <= 0) continue;
+    if (ABILITY_KEYS.includes(key) && statCapFor(s.finalCaps, key, s.grade) <= 0) continue;
     const over = age - rule.peak;
     if (over <= 0) continue;
     const cur = s.stats[key];
@@ -304,6 +325,323 @@ function relationFactor(cur) {
 }
 
 /* ==========================================================================
+   生活系统 2.0：零花钱 / 物品 / 心愿（欲望） / 情绪 / 倾诉 / 朋友帮忙
+   ========================================================================== */
+function hasItem(s, id) { return !!(s && s.items && s.items.includes(id)); }
+function itemById(id) { return ITEMS.find(i => i.id === id) || null; }
+function hobbyById(id) { return HOBBIES.find(h => h.id === id) || null; }
+function ownedHobbies(s) { return HOBBIES.filter(h => hasItem(s, h.item)); }
+function weekKey(s) { return `${s.grade}-${s.week}`; }
+
+/** 每周零花钱：按家庭经济发放；家人亲密高会多给一点，关系差会克扣 */
+function weeklyAllowance(s) {
+  const base = ALLOWANCE_BY_ECONOMY[s.family.economy] || 0;
+  if (base <= 0) return 0;
+  if (s.familyRel >= 80) return base + 1;
+  if (s.familyRel < 45) return Math.max(0, base - 1);
+  return base;
+}
+
+/* ---------- 情绪困扰 ---------- */
+const EMOTIONS = {
+  sad:     { id: 'sad',     label: '难过', icon: '😢', color: '#4f7fa3', study: 0.92, risk: 0.04, recover: 0.5,
+             desc: '心里堵得慌：学习效率 ×0.92，周末心情恢复减半。' },
+  angry:   { id: 'angry',   label: '生气', icon: '😠', color: '#df6a4c', study: 0.95, risk: 0.08,
+             desc: '看谁都不顺眼：学习效率 ×0.95，朋友 / 家人更容易起摩擦。' },
+  anxious: { id: 'anxious', label: '焦虑', icon: '😰', color: '#7a5a7d', study: 0.93, risk: 0.03, weeklyStress: 2,
+             desc: '心里七上八下：学习效率 ×0.93，每周压力还会 +2。' }
+};
+const EMOTION_KEYS = ['sad', 'angry', 'anxious'];
+
+function grantEmotion(s, type) {
+  if (!EMOTIONS[type]) type = pickOne(EMOTION_KEYS);
+  s.emotions = s.emotions || [];
+  const ex = s.emotions.find(e => e.type === type);
+  if (ex) { ex.weeksLeft = 2; return { type, isNew: false }; }
+  if (s.emotions.length >= 2) return null;
+  s.emotions.push({ type, weeksLeft: 2 });
+  return { type, isNew: true };
+}
+function removeEmotion(s, type) {
+  const n = s.emotions.length;
+  s.emotions = s.emotions.filter(e => e.type !== type);
+  return s.emotions.length !== n;
+}
+function emotionStudyMult(s) {
+  let m = 1;
+  for (const e of s.emotions || []) {
+    const d = EMOTIONS[e.type];
+    if (d && d.study) m *= d.study;
+  }
+  return m;
+}
+function emotionRisk(s) {
+  return (s.emotions || []).reduce((a, e) => a + ((EMOTIONS[e.type] && EMOTIONS[e.type].risk) || 0), 0);
+}
+
+/* ---------- 心愿（欲望）：每两周一个，不受控制 ---------- */
+function wishPool(s) {
+  const allow = weeklyAllowance(s);
+  return WISH_TEMPLATES.filter(w => {
+    if (w.minGrade && s.grade < w.minGrade) return false;
+    if (w.kind === 'place') {
+      const p = PLACES.find(x => x.id === w.target);
+      if (!p || s.grade < p.minGrade) return false;
+    }
+    if (w.kind === 'item') {
+      const it = itemById(w.target);
+      if (!it) return false;
+      if (it.kind === 'hobby' && hasItem(s, it.id)) return false; // 已经有了，不用再许愿买
+      if (it.price > s.pocket + allow * 3 + 5) return false;      // 两三周内买不起的不出现
+    }
+    if (w.kind === 'hobby' && !hasItem(s, w.needItem)) return false;
+    return true;
+  });
+}
+function newWish(s, forceId) {
+  let tpl = forceId ? WISH_TEMPLATES.find(w => w.id === forceId) : null;
+  if (!tpl) {
+    const pool = wishPool(s).filter(w => w.id !== s.lastWishId);
+    const use = pool.length ? pool : wishPool(s);
+    if (!use.length) { s.wish = null; return null; }
+    tpl = pickOne(use);
+  }
+  s.wish = {
+    id: tpl.id, kind: tpl.kind, target: tpl.target || null,
+    icon: tpl.icon, title: tpl.title, desc: tpl.desc, how: tpl.how,
+    weeksLeft: 2, bornGrade: s.grade, bornWeek: s.week
+  };
+  s.lastWishId = tpl.id;
+  return s.wish;
+}
+function wishMatches(w, type, extra) {
+  if (!w) return false;
+  const ex = extra || {};
+  if (w.kind === 'place') return type === 'place' && !!ex.place && ex.place.id === w.target;
+  if (w.kind === 'friend') return type === 'friend';
+  if (w.kind === 'family') return type === 'family';
+  if (w.kind === 'hobby') return type === 'hobby' && !!ex.hobby && ex.hobby.id === w.target;
+  if (w.kind === 'item') return type === 'purchase' && !!ex.item && ex.item.id === w.target;
+  return false;
+}
+/** 某个行动完成了当前心愿 → 发奖励；返回 { diffs, title, icon } 或 null */
+function trySatisfyWish(s, type, extra) {
+  const w = s.wish;
+  if (!w || !wishMatches(w, type, extra)) return null;
+  const diffs = applyEffects({ mood: 9, stress: -8 }, { sourceType: 'wish' });
+  s.wish = null;
+  s.wishCooldown = 2;
+  s.wishDone = (s.wishDone || 0) + 1;
+  s.weekLog.push({
+    type: 'milestone', eventId: 'wish_done', icon: '✨',
+    title: `心愿达成：${w.title}`,
+    summary: `想做的事终于做到了，心里那点惦记落了地，整个人都轻快起来。`,
+    diffs, valence: 1
+  });
+  return { diffs, title: w.title, icon: w.icon };
+}
+
+/* ---------- 倾诉：找家人 / 找朋友聊聊情绪困扰 ---------- */
+function talkChance(target) {
+  const s = state;
+  if (!target) return 0;
+  if (target.type === 'family') {
+    const style = PARENT_STYLES[s.parentStyle] || PARENT_STYLES.gentle;
+    let p = 0.34 + (s.familyRel - 50) / 140 + (s.stats.eq - STAT_BASE) / 300 + (style.talkBonus || 0);
+    if (s.quirk.id === 'sensitive') p -= 0.05;
+    return clamp(p, 0.12, 0.94);
+  }
+  const f = target.friend;
+  if (!f) return 0;
+  const a = archetypeOf(f);
+  let p = 0.28 + (f.relation - 45) / 120 + (f.compat - 50) / 240 + (s.stats.eq - STAT_BASE) / 300 + (a.talkBonus || 0);
+  if (s.talent.id === 'social') p += 0.06;
+  if (s.quirk.id === 'shy') p -= 0.05;
+  return clamp(p, 0.10, 0.94);
+}
+function talkBlockReason(s) {
+  if (!s.emotions || !s.emotions.length) return '现在情绪平稳，没有什么需要倾诉的。';
+  if (s.talkWeekKey === weekKey(s)) return '这周已经聊过了，先自己消化一下，下周再说吧。';
+  return '';
+}
+function familyTalkText(styleId, success) {
+  const st = styleId || 'gentle';
+  if (success) {
+    if (st === 'strict') return '爸爸放下手里的报纸，难得没有先问成绩，而是听你把话说完：“谁欺负你了？说出来。”那一刻你鼻子一酸，心里的委屈散了大半。';
+    if (st === 'busy') return '妈妈刚下班，包还没放下，却还是坐下来听你讲了半天，最后摸摸你的头：“辛苦了，妈妈知道。”你发现她其实一直放在心上。';
+    if (st === 'relaxed') return '家里大人听完，没讲什么大道理，只是说：“这有什么大不了的，天塌下来有我们顶着。”你噗嗤笑了出来，胸口一下子松了。';
+    return '爸妈听你絮絮叨叨说完，没有打断，也没有讲道理，只是说：“我们懂，这事确实让人不好受。”被理解的感觉，比什么安慰都管用。';
+  }
+  if (st === 'strict') return '你刚开口，就被打断：“有这工夫想这些，不如多写两张卷子。”你把剩下的话咽了回去，反而更堵了。';
+  if (st === 'busy') return '你说了两句，对方看了眼手机：“等会儿啊，我这正忙着。”你默默回了房间，话没说完，心里却更沉了。';
+  if (st === 'relaxed') return '大人笑呵呵地摆摆手：“小孩子哪来那么多心事，玩一会儿就好了。”你知道他们不是不关心，可那份难过还是没处放。';
+  return '你鼓起勇气开口，却越说越乱，最后被当成“又在鬧脾气”。你低着头回了房间，觉得没人真的懂你。';
+}
+function friendTalkText(f, a, success) {
+  const name = f ? f.name : '朋友';
+  if (success) {
+    if (a && a.id === 'gentle') return `${name}安安静静地听你讲完，还从口袋里掏出一颗糖塞给你：“我懂，换我我也难受。明天我陪你。”你攥着那颗糖，忽然觉得没那么糟了。`;
+    if (a && a.id === 'sunny') return `${name}拉着你去操场吹风，一边听一边替你打抱不平，讲着讲着还做了个鬼脸，把你逗笑了。原来有人站在你这边，是这种感觉。`;
+    if (a && a.id === 'artist') return `${name}听得很认真，还递给你一张画着歪歪扭扭太阳的小卡片：“难过的时候就看看它。”你小心地把卡片夹进了书里。`;
+    return `${name}坐在你旁边，听你把心里的委屈一股脑倒出来，拍拍你的肩膀：“没事，有我呢。”被认真听完之后，心里真的轻多了。`;
+  }
+  if (a && a.id === 'trickster') return `${name}没听两句就笑出了声，还把这事当成玩笑讲给别人听。你涨红了脸，觉得自己像个小丑。`;
+  if (a && (a.id === 'stubborn' || a.id === 'athlete')) return `${name}听完皱着眉：“这有什么好难过的，你也太矫情了吧。”你一下子噎住了，把话咽了回去——本来是想找人说说的。`;
+  if (a && a.id === 'leader') return `${name}听完只说了句“行了行了，别想了”，就被别的同学叫去玩了。你站在原地，觉得那点难过好像还重了一点。`;
+  return `${name}似乎不太会安慰人，听你说完只“哦”了一声就换了话题。你知道TA没有恶意，可心里那团东西还是没散。`;
+}
+/**
+ * 进行一次倾诉：返回结果对象（不改 UI）。
+ * target: { type:'family' } 或 { type:'friend', friend }
+ */
+function doTalk(target) {
+  const s = state;
+  const block = talkBlockReason(s);
+  if (block) return { ok: false, reason: block };
+  const p = talkChance(target);
+  const success = Math.random() < p;
+  s.talkWeekKey = weekKey(s);
+  s.totals.talk = (s.totals.talk || 0) + 1;
+  let text, diffs, who;
+  if (target.type === 'family') {
+    who = s.family.remote ? '电话那头的爸妈' : '家人';
+    if (success) {
+      s.emotions = [];
+      diffs = applyEffects({ mood: 7, stress: -9, familyRel: 3 }, { sourceType: 'talk' });
+    } else {
+      diffs = applyEffects({ mood: -2, stress: 3, familyRel: -1 }, { sourceType: 'talk' });
+    }
+    text = familyTalkText(s.parentStyle, success);
+  } else {
+    const f = target.friend;
+    who = f.name;
+    const a = archetypeOf(f);
+    if (success) {
+      s.emotions = [];
+      diffs = applyEffects({ mood: 6, stress: -8, friendRel: 2 }, { sourceType: 'talk', friend: f });
+    } else {
+      diffs = applyEffects({ mood: -2, stress: 3, friendRel: -1 }, { sourceType: 'talk', friend: f });
+    }
+    text = friendTalkText(f, a, success);
+  }
+  // 没被理解：情绪还在，但也会自己慢慢消化（少 1 周）
+  if (!success) for (const e of s.emotions) e.weeksLeft = Math.max(1, e.weeksLeft - 1);
+  return { ok: true, success, p, targetType: target.type, who, text, diffs, remaining: s.emotions.map(e => e.type) };
+}
+
+/* ---------- 请朋友帮个忙：每周一次，好感 ≥60 ---------- */
+const FRIEND_HELP_COST = 1;
+function friendHelpBlockReason(s, f) {
+  if (!f) return '没有找到这位朋友。';
+  if (s.helpWeekKey === weekKey(s)) return '这周已经请朋友帮过忙了，下周再说吧。';
+  if (f.relation < 60) return `你和${f.name}还没熟到能开口的程度（好感 ≥60 才行）。`;
+  if (s.stamina < FRIEND_HELP_COST) return '体力不够啦，先结束本周休息一下。';
+  return '';
+}
+function friendIntroChance(f) {
+  const s = state;
+  return clamp(0.32 + (f.relation - 50) / 120 + (s.stats.charm - STAT_BASE) / 260, 0.15, 0.9);
+}
+function doFriendHelp(friendId, kind) {
+  const s = state;
+  const f = s.friends.find(x => x.id === friendId);
+  const block = friendHelpBlockReason(s, f);
+  if (block) return { ok: false, reason: block };
+  if (kind === 'intro' && s.friends.length >= 4) return { ok: false, reason: '朋友已经够多啦（最多同时 4 位）。' };
+  s.stamina = Math.max(0, s.stamina - FRIEND_HELP_COST);
+  s.helpWeekKey = weekKey(s);
+  s.totals.help = (s.totals.help || 0) + 1;
+
+  if (kind === 'study') {
+    const bonus = clamp(3 + Math.round((f.stats.intel - 50) / 14), 1, 8);
+    const diffs = applyEffects({ knowledge: bonus, friendRel: 2, mood: -1, stress: 1 }, { sourceType: 'friend', friend: f });
+    return { ok: true, kind, title: '📚 帮我补补课', icon: '📚',
+      text: `${f.name}把笔记摊在桌上，一道题一道题给你讲明白，讲完还出了两道题考你。虽然占了下课时间，但你确实弄懂了几个卡了很久的知识点。`,
+      diffs };
+  }
+  if (kind === 'play') {
+    const diffs = applyEffects({ mood: 6, stress: -5, friendRel: 1 }, { sourceType: 'friend', friend: f });
+    return { ok: true, kind, title: '🎈 陪我散散心', icon: '🎈',
+      text: `${f.name}什么也没多问，拉着你去操场边坐了一会儿，讲了一堆有的没的。风一吹，烦心事好像也没那么大了。`,
+      diffs };
+  }
+  // intro：认识朋友的朋友
+  const p = friendIntroChance(f);
+  if (Math.random() < p) {
+    const nf = makeFriend(s, `${f.name}的朋友`);
+    nf.relation = clamp(Math.round(nf.relation + (f.relation - 50) * 0.25), 20, 85);
+    nf.compat = clamp(Math.round(nf.compat + (f.compat - 50) * 0.2), 15, 96);
+    s.friends.push(nf);
+    const diffs = applyEffects({ mood: 4, stress: -2, friendRel: 1 }, { sourceType: 'friend', friend: f });
+    return { ok: true, kind, success: true, title: '👥 认识了新朋友', icon: '👥',
+      text: `${f.name}把你拉到隔壁班门口：“这是${nf.name}，我最好的朋友之一！”${nf.name}有点不好意思地冲你笑了笑。以后课间，又多了一个可以一起玩的人。`,
+      diffs, newFriend: nf };
+  }
+  const diffs = applyEffects({ friendRel: 1 }, { sourceType: 'friend', friend: f });
+  return { ok: true, kind, success: false, title: '👥 认识新朋友', icon: '👥',
+    text: `${f.name}挠了挠头：“我认识的人好像你都见过了……”虽然没认识新朋友，但你们俩在走廊上笑闹了一阵。`,
+    diffs };
+}
+
+/* ---------- 零花钱商店 ---------- */
+function itemBlockReason(s, item) {
+  if (!item) return '没有这件东西。';
+  if (item.kind === 'hobby' && hasItem(s, item.id)) return '已经拥有了。';
+  if (item.needEconomy && s.family.economy < item.needEconomy) return item.note || '家里经济还不支持。';
+  if ((s.pocket || 0) < item.price) return '零花钱不够。';
+  return '';
+}
+function buyItem(id) {
+  const s = state;
+  const item = itemById(id);
+  const block = itemBlockReason(s, item);
+  if (block) return { ok: false, reason: block };
+  s.pocket -= item.price;
+  s.totals.shop = (s.totals.shop || 0) + 1;
+  const out = { ok: true, item, diffs: [], wish: null, text: '' };
+  if (item.kind === 'hobby') {
+    s.items.push(item.id);
+    const h = hobbyById(item.hobby);
+    out.text = `你买下了 ${item.icon} ${item.name}。${h ? `从现在起，可以做「${h.name}」了！` : ''}`;
+  } else {
+    const diffs = applyEffects(item.effects, { sourceType: 'shop' });
+    out.diffs = diffs;
+    out.text = item.useText;
+    s.weekLog.push({
+      type: 'shop', eventId: 'buy_' + item.id, icon: item.icon,
+      title: `买了${item.name}`, summary: item.useText, diffs, valence: 1
+    });
+  }
+  const wish = trySatisfyWish(s, 'purchase', { item });
+  if (wish) {
+    out.wish = wish;
+    out.diffs = out.diffs.concat(wish.diffs);
+  }
+  return out;
+}
+
+/**
+ * 读档兼容：把生活系统 2.0 的字段补齐（旧存档会因 SAVE_VERSION 递增自然作废，这里主要防缺字段）
+ */
+function ensureSystems(s) {
+  if (!s) return s;
+  if (!Array.isArray(s.items)) s.items = [];
+  if (typeof s.pocket !== 'number') s.pocket = 0;
+  if (s.wish === undefined) s.wish = null;
+  if (typeof s.wishCooldown !== 'number') s.wishCooldown = 0;
+  if (typeof s.wishDone !== 'number') s.wishDone = 0;
+  if (typeof s.wishFailed !== 'number') s.wishFailed = 0;
+  if (!Array.isArray(s.emotions)) s.emotions = [];
+  if (typeof s.talkWeekKey !== 'string') s.talkWeekKey = '';
+  if (typeof s.helpWeekKey !== 'string') s.helpWeekKey = '';
+  if (!s.parentStyle) s.parentStyle = (s.family && s.family.parentStyle) || 'gentle';
+  if (!s.industryExp) s.industryExp = {};
+  if (!s.totals) s.totals = {};
+  for (const k of ['study', 'friend', 'family', 'place', 'hobby']) if (typeof s.totals[k] !== 'number') s.totals[k] = 0;
+  return s;
+}
+
+/* ==========================================================================
    出生
    ========================================================================== */
 // 出生时定下天赋型属性的“最终上限”：偏态抽取，普通偏弱居多，拔尖的少；天赋卡再补一点先天上限
@@ -316,7 +654,7 @@ function rollFinalCaps(talent) {
   }
   caps.eq = FINAL_CAP_DYNAMIC;
   caps.will = FINAL_CAP_DYNAMIC;
-  caps.crystal = FINAL_CAP_DYNAMIC;
+  for (const k of ABILITY_KEYS) caps[k] = FINAL_CAP_DYNAMIC;
   return caps;
 }
 
@@ -337,7 +675,7 @@ function rollBirth() {
     const base = randInt(INIT_STAT_MIN, INIT_STAT_MAX) + (family.mods[k] || 0) + (personality.mods[k] || 0);
     stats[k] = clamp(base, 8, Math.max(8, cap - 5));
   }
-  stats.crystal = 0; // 晶体智力：工作后才解锁
+  for (const k of ABILITY_KEYS) stats[k] = 0; // 能力属性：大学 / 工作后才解锁
   stats.mood = clamp(62 + (family.mods.mood || 0) + (personality.mods.mood || 0) + randInt(-5, 5), 18, 92);
   stats.stress = clamp(18 + (family.mods.stress || 0) + (personality.mods.stress || 0) + randInt(-4, 6), 4, 82);
   stats.knowledge = 0;
@@ -346,8 +684,24 @@ function rollBirth() {
   return {
     family, personality, talent, quirk, name, avatar, avatarColor,
     stats, finalCaps, familyRel,
+    items: rollHomeItems(family), // 家里本来就有的东西（看家庭经济）
+    gender: pickOne(GENDERS),
     code: String(randInt(100000, 999999))
   };
+}
+
+/**
+ * 家里本来就有的物品：经济越好，越可能已经有画具 / 球 / 乐器 / 电脑。
+ * 不是每个家庭都齐全——这也是「出身」的一部分。
+ */
+function rollHomeItems(family) {
+  const econ = family.economy;
+  const items = [];
+  if (Math.random() < (econ >= 2 ? 0.55 : 0.30)) items.push('sketch');
+  if (Math.random() < (econ >= 2 ? 0.45 : 0.25)) items.push('gear');
+  if (Math.random() < (econ >= 3 ? 0.50 : 0.10)) items.push('music');
+  if (Math.random() < (econ >= 3 ? 0.50 : 0.05)) items.push('pc');
+  return items;
 }
 
 function makeFriend(s, metAs) {
@@ -382,6 +736,7 @@ function makeFriend(s, metAs) {
   return {
     id: 'f' + (s.friendSeq++),
     name, avatar, color: arch.color,
+    gender: pickOne(GENDERS),
     archetype: archId,
     stats: fstats,
     compat, relation, metAs,
@@ -409,13 +764,27 @@ function createInitialState(birth) {
     finalCaps: Object.assign({}, birth.finalCaps), // 各项属性的最终上限（天赋型在出生时定下，动态型人人相同）
     yearCounts: { sport: 0, social: 0 },           // 本学年的运动 / 社交次数（算年度活力，决定体质、魅力是否回落）
     familyRel: birth.familyRel,
+    gender: birth.gender || '男',
+    // ---- 生活 2.0：零花钱 / 物品 / 心愿 / 情绪 / 父母风格 / 行业经验 ----
+    pocket: 0,                                     // 手头零花钱（元）
+    items: (birth.items || []).slice(),            // 已拥有的物品 id（画画工具、乐器、电脑…）
+    wish: null,                                    // 当前心愿（欲望）：{ id, kind, target, icon, title, desc, how, weeksLeft }
+    wishCooldown: 0,                               // 心愿达成后的冷却周数
+    lastWishId: '',
+    wishDone: 0,
+    wishFailed: 0,
+    emotions: [],                                  // 当前情绪困扰：[{ type:'sad'|'angry'|'anxious', weeksLeft }]
+    talkWeekKey: '',                               // 本周是否已经倾诉过（grade-week）
+    helpWeekKey: '',                               // 本周是否已经请朋友帮过忙（grade-week）
+    parentStyle: birth.family.parentStyle || 'gentle',
+    industryExp: {},                               // 行业经验：{ it: 12, edu: 8 … }（工作后才有）
     friends: [],
     friendSeq: 1,
     weekLog: [],
     history: [],
     exams: [],
     recentEvents: [],
-    totals: { study: 0, friend: 0, family: 0, place: 0 },
+    totals: { study: 0, friend: 0, family: 0, place: 0, hobby: 0 },
     mastery: 0,
     introDone: false,
     finished: false,
@@ -436,7 +805,8 @@ function friendRisk(friend) {
         + (100 - friend.relation) / 100 * 0.45
         + (50 - s.stats.eq) / 220
         + (s.stats.mood < 40 ? 0.18 : 0)
-        + (s.stats.stress > 70 ? 0.10 : 0);
+        + (s.stats.stress > 70 ? 0.10 : 0)
+        + emotionRisk(s);
   if (s.quirk.id === 'shy') r += 0.10;
   if (s.quirk.id === 'stubborn') r += 0.03;
   if (s.talent.id === 'social') r -= 0.12;
@@ -452,7 +822,8 @@ function familyRisk() {
         + Math.max(0, fam.expectation - 62) / 100 * 0.90
         + (100 - s.familyRel) / 100 * 0.25
         + (s.stats.stress > 60 ? 0.15 : 0)
-        + (s.stats.mood < 40 ? 0.15 : 0);
+        + (s.stats.mood < 40 ? 0.15 : 0)
+        + emotionRisk(s);
   if (s.quirk.id === 'sensitive') r += 0.06;
   if (s.talent.id === 'lucky') r -= 0.04;
   return clamp(r, 0.05, 1.5);
@@ -498,6 +869,7 @@ function pickEvent(type, ctx) {
     if (e.minGrade != null && s.grade < e.minGrade) return false;
     if (e.maxGrade != null && s.grade > e.maxGrade) return false;
     if (type === 'place' && (!c.place || e.place !== c.place.id)) return false;
+    if (type === 'hobby' && (!c.hobby || e.hobby !== c.hobby.id)) return false;
     return safeWhen(e, s, c);
   });
   if (!candidates.length) return null;
@@ -536,7 +908,9 @@ function studyMult() {
   if (s.stats.body < 38) m *= 0.78;
   else if (s.stats.body < 52) m *= 0.9;
   else if (s.stats.body >= 72) m *= 1.05;
-  return clamp(m, 0.55, 1.5);
+  // 情绪困扰（难过 / 生气 / 焦虑）会让注意力打折
+  m *= emotionStudyMult(s);
+  return clamp(m, 0.45, 1.5);
 }
 
 /**
@@ -753,7 +1127,7 @@ function buildReaction(score, s) {
 /* ==========================================================================
    存档
    ========================================================================== */
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 5;
 function saveGame() {
   try {
     if (!state || !state.introDone || state.finished) return;
@@ -773,6 +1147,7 @@ function loadSave() {
     if (!s.finalCaps || typeof s.finalCaps !== 'object') return null;
     if (!s.yearCounts) s.yearCounts = { sport: 0, social: 0 };
     if (!(s.grade >= 1 && s.grade <= 6 && s.week >= 1 && s.week <= WEEKS_PER_GRADE)) return null;
+    ensureSystems(s);
     return s;
   } catch (err) { return null; }
 }
@@ -831,6 +1206,7 @@ function continueGame() {
   pendingBirth = null;
   closeModal();
   showScreen('game');
+  if (!state.wish && !state.wishCooldown) newWish(state);
   renderGame();
   showToast('欢迎回来，继续你的人生');
   if (typeof maybeShowOnboarding === 'function') maybeShowOnboarding();
@@ -919,6 +1295,7 @@ function beginEvent(type, extra) {
   // 年度活力计数：公园/球场算运动；朋友、家人、出门逛都算社交（决定年末体质、魅力会不会回落）
   if (!state.yearCounts) state.yearCounts = { sport: 0, social: 0 };
   if (type === 'place' && extra.place && SPORT_PLACES.includes(extra.place.id)) state.yearCounts.sport += 1;
+  if (type === 'hobby' && extra.hobby && extra.hobby.id === 'sport') state.yearCounts.sport += 1;
   if (type === 'friend' || type === 'family' || type === 'place') state.yearCounts.social += 1;
   pending = {
     kind: 'event', event, ctx, phase: 'intro',
@@ -986,6 +1363,7 @@ function onReveal() {
 }
 
 function finalizeEvent(effects, resultText) {
+  const s = state;
   const diffs = applyEffects(effects, {
     sourceType: pending.sourceType,
     friend: pending.ctx.friend || null
@@ -993,10 +1371,12 @@ function finalizeEvent(effects, resultText) {
   pending.phase = 'outcome';
   pending.resultText = resultText;
   pending.diffs = diffs;
+  pending.wishDone = null;
+  pending.newEmotion = null;
 
   if (!pending.isIntro) {
     const fullText = fmt(resultText, pending.ctx);
-    state.weekLog.push({
+    s.weekLog.push({
       type: pending.sourceType,
       eventId: pending.event.id,
       icon: pending.event.icon,
@@ -1005,6 +1385,21 @@ function finalizeEvent(effects, resultText) {
       diffs: diffs,
       valence: pending.event.valence || 0
     });
+    // 心愿（欲望）：这次行动正好满足了当前心愿 → 额外奖励
+    const wish = trySatisfyWish(s, pending.sourceType, pending.ctx);
+    if (wish) {
+      pending.wishDone = wish;
+      pending.diffs = pending.diffs.concat(wish.diffs);
+    }
+    // 情绪困扰：心情大跌或者触发倒霉事件时，可能留下难过 / 生气 / 焦虑
+    const moodDiff = diffs.find(d => d.key === 'mood');
+    let chance = 0;
+    if (moodDiff && moodDiff.delta <= -4) chance = 0.42;
+    else if (pending.event.valence === -1 && moodDiff && moodDiff.delta < 0) chance = 0.22;
+    if (chance > 0 && Math.random() < chance) {
+      const emo = grantEmotion(s, pickOne(EMOTION_KEYS));
+      if (emo) pending.newEmotion = { type: emo.type, isNew: emo.isNew };
+    }
   }
   renderEventModal();
 }
@@ -1017,6 +1412,7 @@ function onContinueEvent() {
 
   if (wasIntro) {
     state.introDone = true;
+    if (!state.wish) newWish(state);
     renderGame();
     saveGame();
     showToast('一年级开学啦，第一周开始 ⚡');
@@ -1076,19 +1472,61 @@ function onEndWeek() {
   const s = state;
 
   if (s.week < WEEKS_PER_GRADE) {
+    // ---- 心愿结算：到期没满足 → 压力大增、心情大降，还可能憋出情绪 ----
+    const notes = [];
+    if (s.wish) {
+      s.wish.weeksLeft -= 1;
+      if (s.wish.weeksLeft <= 0) {
+        const w = s.wish;
+        const wdiffs = applyEffects({ mood: -11, stress: 15 }, { sourceType: 'wish' });
+        s.wish = null;
+        s.wishFailed = (s.wishFailed || 0) + 1;
+        s.wishCooldown = 0;
+        let emo = null;
+        if (Math.random() < 0.55) emo = grantEmotion(s, pickOne(['sad', 'angry']));
+        s.weekLog.push({
+          type: 'milestone', eventId: 'wish_fail', icon: '💔',
+          title: `心愿落空：${w.title}`,
+          summary: `「${w.how}」这件事到最后也没做成，心里像堵了块石头。`,
+          diffs: wdiffs, valence: -1
+        });
+        notes.push(`💔 心愿「${w.title}」落空${emo ? `，你有点${EMOTIONS[emo.type].label}` : ''}`);
+      }
+    }
+
+    // ---- 情绪：焦虑每周加压；到期自然平复 ----
+    for (const e of s.emotions.slice()) {
+      const d = EMOTIONS[e.type];
+      if (d && d.weeklyStress) s.stats.stress = clamp(s.stats.stress + d.weeklyStress, 0, 100);
+      e.weeksLeft -= 1;
+      if (e.weeksLeft <= 0) {
+        removeEmotion(s, e.type);
+        notes.push(`${d ? d.label : '情绪'}慢慢平复了`);
+      }
+    }
+    // 压力太高也可能憋出焦虑
+    if (s.stats.stress >= 82 && !s.emotions.some(x => x.type === 'anxious') && Math.random() < 0.35) {
+      if (grantEmotion(s, 'anxious')) notes.push('压力太大，有点焦虑');
+    }
+
+    // ---- 零花钱到账 ----
+    const allow = weeklyAllowance(s);
+    s.pocket = Math.min(999, (s.pocket || 0) + allow);
+
     archiveWeek();
     s.weeksPlayed = (s.weeksPlayed || 0) + 1;
 
-    // 周末恢复（和成长一样按学年周数缩放：周数排得越密，每周恢复得越少）
+    // 周末恢复（和成长一样按学年周数缩放；难过时心情恢复减半）
     const rec = round2(2 * turnScale());
+    const recMood = s.emotions.some(e => e.type === 'sad') ? round2(rec * 0.5) : rec;
     s.stats.stress = clamp(s.stats.stress - rec, 0, 100);
     let extra = '';
     if (s.stats.stress >= 80) {
-      s.stats.mood = clamp(s.stats.mood - rec, 0, 100);
-      extra = `；压力太大，心情 -${rec}`;
+      s.stats.mood = clamp(s.stats.mood - recMood, 0, 100);
+      extra = `；压力太大，心情 -${recMood}`;
     } else if (s.stats.mood < 45) {
-      s.stats.mood = clamp(s.stats.mood + rec, 0, 100);
-      extra = `；好好休息，心情 +${rec}`;
+      s.stats.mood = clamp(s.stats.mood + recMood, 0, 100);
+      extra = `；好好休息，心情 +${recMood}`;
     }
 
     // 体质差还硬学：可能病倒（体质 -1、心情 -4，下周体力 -2）
@@ -1097,11 +1535,22 @@ function onEndWeek() {
     s.week += 1;
     s.weekLog = [];
     s.stamina = sick ? Math.max(4, s.maxStamina - 2) : s.maxStamina;
+    // 心愿冷却与新心愿：满足后隔一周，落空/到期则下周就冒新的（大概两周一个）
+    if (s.wishCooldown > 0) s.wishCooldown -= 1;
+    let newWishTitle = '';
+    if (!s.wish && s.wishCooldown <= 0) {
+      const nw = newWish(s);
+      if (nw) newWishTitle = ` · 新的心愿：${nw.icon} ${nw.title}`;
+    }
     renderGame();
     saveGame();
-    showToast(sick
+    let msg = sick
       ? `第 ${s.week} 周开始 · 🤒 你病倒了：${sick.chip}，这周体力只有 ${s.stamina}`
-      : `第 ${s.week} 周开始 · 体力回满，压力 -${rec}${extra}`);
+      : `第 ${s.week} 周开始 · 体力回满，压力 -${rec}${extra}`;
+    if (allow > 0) msg += ` · 零花钱 +${allow}元`;
+    if (notes.length) msg += ' · ' + notes.join(' · ');
+    msg += newWishTitle;
+    showToast(msg);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
@@ -1161,6 +1610,9 @@ function startExam() {
   s.exams.push(record);
   s.stats.knowledge = 0;
   s.mastery = 0;
+  // 学期翻篇：没完成的心愿不再追究（不罚款），新学期重新开始
+  s.wish = null;
+  s.wishCooldown = 0;
 
   // 新学期的新朋友：二年级新同桌、四年级转学生
   let newFriend = null;
@@ -1219,6 +1671,7 @@ function onExamContinue() {
   state.recentEvents = [];
   state.stats.knowledge = 0;
   state.mastery = 0;
+  newWish(state);
 
   renderGame();
   showScreen('game');
@@ -1230,7 +1683,8 @@ function onExamContinue() {
   if (unlockedNow.length) {
     const list = unlockedNow.map(k => `${STAT_META[k].label} ${statCapFor(state.finalCaps, k, state.grade)}`).join(' · ');
     msg += ` · 阶段上限解锁：${list} 🎉`;
-    if (unlockedNow.includes('crystal')) msg += '（晶体智力开启）';
+    const opened = unlockedNow.filter(k => ABILITY_KEYS.includes(k));
+    if (opened.length) msg += `（新能力开启：${opened.map(k => STAT_META[k].label).join(' / ')}）`;
   }
   for (const d of changes) {
     msg += ` · ${d.reason ? d.reason + '，' : '年龄增长，'}${d.label} ${signed(d.delta)}`;
@@ -1321,18 +1775,22 @@ function buildGraduation(s) {
   if (core.will >= 76) addTag('🧗', '坚持小达人');
   if (core.charm >= 72) addTag('✨', '人群焦点');
   if (s.stats.mood >= 68 && s.stats.stress <= 45) addTag('🌈', '心态超好');
+  if ((s.wishDone || 0) >= 4 && (s.wishFailed || 0) <= 1) addTag('🌟', '心想事成');
+  else if ((s.wishFailed || 0) >= 3) addTag('💔', '学着和遗憾相处');
+  if ((totals.hobby || 0) >= 8) addTag('🎨', '小有才艺');
   if ((totals.study || 0) >= 30) addTag('📖', '课桌前的钉子户');
   if ((totals.place || 0) >= 18) addTag('🗺️', '闲不住的探索家');
   if ((totals.family || 0) >= 16) addTag('🍚', '顾家小能手');
   if ((totals.friend || 0) >= 16) addTag('🎈', '聚会发起人');
   if (s.exams.length >= 6 && s.exams[5].score > s.exams[0].score + 8) addTag('🚀', '越到后面越猛');
 
-  const topTotal = Math.max(totals.study || 0, totals.friend || 0, totals.family || 0, totals.place || 0);
+  const topTotal = Math.max(totals.study || 0, totals.friend || 0, totals.family || 0, totals.place || 0, totals.hobby || 0);
   let focusWord = '认真生活';
   if (topTotal > 0) {
     if (totals.study === topTotal) focusWord = '把最多的时间留给了课桌';
     else if (totals.friend === topTotal) focusWord = '把最多的时间留给了朋友';
     else if (totals.family === topTotal) focusWord = '把最多的时间留给了家人';
+    else if (totals.hobby === topTotal) focusWord = '把最多的时间留给了自己的爱好';
     else focusWord = '把最多的时间留给了外面的世界';
   }
 

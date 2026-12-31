@@ -329,4 +329,167 @@ const INTRO_EVENT = {
   ]
 };
 
-const EVENTS = [...STUDY_EVENTS, ...FRIEND_EVENTS, ...FAMILY_EVENTS, ...PLACE_EVENTS];
+
+/* ==========================================================================
+   事件库（补）：生活 2.0 —— 家庭支持、朋友撑腰、爱好事件（画画 / 练琴 / 练球 / 玩电脑）
+   - 爱好事件按 e.hobby 过滤（pickEvent 里按 ctx.hobby.id 选取）
+   ========================================================================== */
+const FAMILY_EVENTS_2 = [
+  {
+    id: 'family_support', type: 'family', title: '爸妈撑腰', icon: '🛡️', weight: 9, minGrade: 1, maxGrade: 6, valence: 1, auto: true,
+    when: (s) => s.familyRel >= 70,
+    desc: '你在学校受了委屈，回家闷闷不乐。大人看出了不对劲，放下手里的事坐到你旁边：“谁欺负你了？还是遇上什么难事了？别怕，有我们呢。”',
+    effects: { mood: 4, stress: -4, familyRel: 3 },
+    result: '你把事情原原本本说了一遍。大人听完没有怪你，只说明天会去学校和老师沟通，还给你削了一盘水果。“家里永远是你的退路。”这句话你记了很久。'
+  },
+  {
+    id: 'family_weekend', type: 'family', title: '周末怎么过', icon: '📅', weight: 9, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '难得的周末，家里难得都有空。大人问你：“今天想怎么过？听你的。”',
+    choices: [
+      { text: '拉着大人去公园野餐、放风筝', hint: '心情↑ 体质↑ 压力↓ 学业↓', effects: { mood: 4, body: 1, stress: -3, knowledge: -2 }, result: '你们在草地上铺开桌布，风筝飞得比树还高。疯玩了一整天，作业只能晚上赶——但这一天你们笑了很久。' },
+      { text: '在家一起包饺子、做顿好吃的', hint: '家人亲密↑↑ 心情↑ 压力↓ 毅力↓', effects: { familyRel: 4, mood: 3, stress: -2, will: -1 }, result: '你包的饺子一个比一个歪，下锅前还露了馅。一家人围在桌边边吃边笑，屋子里全是热气。就是原定的复习计划又泡汤了。' },
+      { text: '让大人陪着把作业先写完', hint: '学业↑↑ 家人亲密↑ 心情↓ 压力↑', effects: { knowledge: 4, familyRel: 2, mood: -1, stress: 1 }, result: '大人搬了把椅子坐在旁边，你写得格外认真。作业早早收工，只是看着窗外的好天气，心里多少有点痒。' }
+    ]
+  }
+];
+
+const FRIEND_EVENTS_2 = [
+  {
+    id: 'friend_defend', type: 'friend', title: 'TA替你出头', icon: '🛡️', weight: 8, minGrade: 1, maxGrade: 6, valence: 1, auto: true,
+    when: (s, c) => c.friend.relation >= 70,
+    desc: '有人拿你的短处开玩笑，你正不知道怎么接，{friend}一下子站到你前面：“说够了没有？人家的事轮得到你笑？”',
+    effects: { friendRel: 4, mood: 3, stress: -2, eq: 1 },
+    result: '起哄的人讪讪散了。{friend}回过头冲你挤挤眼：“别理他们。”你忽然明白，好朋友不是天天黏在一起，而是关键时候会站到你这边。'
+  },
+  {
+    id: 'friend_share', type: 'friend', title: '分你一半', icon: '🍪', weight: 8, minGrade: 1, maxGrade: 6, valence: 1, auto: true,
+    when: (s, c) => c.friend.relation >= 60,
+    desc: '{friend}神秘兮兮地把手伸到你面前，摊开——是两块烤得有点糊的小饼干。“我偷偷藏的，给你一块。”',
+    effects: { friendRel: 3, mood: 4, stress: -1 },
+    result: '饼干有点甜过头了，还有点糊味，但你吃得特别香。你俩躲在走廊拐角，一边掉渣一边偷笑。'
+  }
+];
+
+const HOBBY_EVENTS = [
+  /* ---------- 画画（需拥有画画工具） ---------- */
+  {
+    id: 'hobby_draw_copy', type: 'hobby', hobby: 'draw', title: '临摹插画', icon: '🖍️', weight: 10, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '画本摊在桌上，你盯着图画书里那幅插画，心里有点痒：要不要照着画一张？',
+    choices: [
+      { text: '一笔一笔照着临摹，连阴影也画上', hint: '魅力↑ 毅力↑ 心情↑ 压力↓ 学业↓', effects: { charm: 1, will: 1, mood: 2, stress: -1, knowledge: -2 }, result: '你擦了又画，画了又擦，最后那张画居然真有了几分原图的样子。就是桌上的作业本，被你冷落了一下午。' },
+      { text: '不管像不像，画自己脑子里的画面', hint: '魅力↑ 心情↑↑ 压力↓ 毅力↓', effects: { charm: 1, mood: 4, stress: -2, will: -1 }, result: '你画了一只长着翅膀的鲸鱼，在云里游泳。没人看得懂这是什么，但你自己越画越起劲，心里轻快极了——就是静不下心做别的事了。' }
+    ]
+  },
+  {
+    id: 'hobby_draw_board', type: 'hobby', hobby: 'draw', title: '班级黑板报', icon: '🖼️', weight: 9, minGrade: 2, maxGrade: 6, valence: 0,
+    desc: '老师说这期黑板报要换新，问谁愿意留下来帮忙。你是班里公认“会画两笔”的人。',
+    choices: [
+      { text: '主动承包插画部分，留到天黑', hint: '魅力↑↑ 毅力↑ 心情↑ 压力↑ 学业↓', effects: { charm: 2, will: 1, mood: 2, stress: 1, knowledge: -2 }, result: '你踩着凳子画了整整一版向日葵，粉笔灰落了一头。第二天同学们围着黑板报看，老师还拍了照。就是昨晚的复习，一个字没看。' },
+      { text: '只帮忙涂颜色，早点回家写作业', hint: '魅力↑ 心情↑ 压力↓ 学业↓', effects: { charm: 1, mood: 2, stress: -2, knowledge: -1 }, result: '你帮同学把边框涂得齐齐整整，又顺手帮着擦了回黑板。活不多，老师的表扬也没少你的，回家还赶上了作业。' }
+    ]
+  },
+  {
+    id: 'hobby_draw_good', type: 'hobby', hobby: 'draw', title: '画得像模像样', icon: '✨', weight: 8, minGrade: 1, maxGrade: 6, valence: 1, auto: true,
+    desc: '你随手翻开画本，越画越顺，连自己都没想到能画成这样。',
+    effects: { charm: 1, mood: 3, stress: -2 },
+    result: '一只毛茸茸的小猫跃然纸上，连胡须都画得一丝不苟。同桌凑过来看了半天：“这是你画的？！”你把这张画夹进了画本最里面。'
+  },
+  {
+    id: 'hobby_draw_mess', type: 'hobby', hobby: 'draw', title: '画到一半被打断', icon: '💦', weight: 7, minGrade: 1, maxGrade: 6, valence: -1, auto: true,
+    desc: '你正画到最得意的一笔，旁边有人一胳膊肘撞了过来——墨水瓶翻了。',
+    effects: { mood: -3, stress: 1, will: 1 },
+    result: '大半张画洇成了一团蓝黑色。你盯着那本画本心疼了好久，最后深吸一口气翻开新的一页——这次，你学会了先把墨水瓶放到够不着的地方。'
+  },
+
+  /* ---------- 练琴（需拥有口风琴） ---------- */
+  {
+    id: 'hobby_music_hard', type: 'hobby', hobby: 'music', title: '练那首难曲', icon: '🎵', weight: 10, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '新曲子中间那一段总也吹不顺，你的手指在键上磕磕绊绊。',
+    choices: [
+      { text: '一遍一遍抠那一段，吹到顺为止', hint: '毅力↑ 魅力↑ 心情↓ 压力↑', effects: { will: 1, charm: 1, mood: -1, stress: 2 }, result: '你反复吹了二十多遍，嘴唇都麻了，那一段终于像抹了油一样顺了下来。虽然练得有点憋闷，但指尖记住的东西不会轻易忘。' },
+      { text: '只吹最熟的那一首，开心就好', hint: '心情↑ 压力↓ 魅力↑ 毅力↓', effects: { mood: 3, stress: -2, charm: 1, will: -1 }, result: '熟悉的旋律在房间里转了一圈又一圈，你越吹越放松。难的那首还在那儿等着你——明天再说。' }
+    ]
+  },
+  {
+    id: 'hobby_music_show', type: 'hobby', hobby: 'music', title: '班级才艺展示', icon: '🎤', weight: 9, minGrade: 2, maxGrade: 6, valence: 0,
+    desc: '班里要办一次小才艺展示，老师问你想不想上台吹一段。',
+    choices: [
+      { text: '报名上台吹一曲', hint: '看魅力：成了魅力↑↑ 心情↑ ｜ 砸了丢人又难过', gamble: { stat: 'charm', base: 0.5, span: 0.015, success: { effects: { charm: 2, mood: 3, will: 1, stress: 1 }, result: '你深吸一口气走上台，第一个音有点颤，后面却越吹越稳。最后一个音符落下，教室里掌声响成一片。' }, fail: { effects: { charm: -1, mood: -3, stress: 2 }, result: '吹到一半你填错了一个键，刺耳的音让台下哄笑起来。你红着脸跑下台——那首曲子，回家后你偷偷又练了很多遍。' } } },
+      { text: '坐在台下认真当听众，帮同学鼓掌', hint: '情商↑ 魅力↑ 心情↑ 学业↓', effects: { eq: 1, charm: 1, mood: 2, knowledge: -1 }, result: '你把手掌拍得通红，还认真夸了上台的同学。虽然没轮到自己发光，但听着别人的琴声，你心里也满是欢喜。' }
+    ]
+  },
+  {
+    id: 'hobby_music_flow', type: 'hobby', hobby: 'music', title: '吹顺了一段', icon: '🎶', weight: 8, minGrade: 1, maxGrade: 6, valence: 1, auto: true,
+    desc: '今天的练习出奇地顺，一整首曲子从头到尾没卡壳。',
+    effects: { charm: 1, will: 1, mood: 2, stress: -1 },
+    result: '最后一个音落下，连你自己都愣了一下。窗外的风吹动窗帘，你忽然觉得，原来“练会了”的感觉这么棒。'
+  },
+  {
+    id: 'hobby_music_tired', type: 'hobby', hobby: 'music', title: '手指酸了', icon: '😩', weight: 7, minGrade: 1, maxGrade: 6, valence: -1, auto: true,
+    desc: '练了太久，手指又酸又僵，连铅笔都握不太稳。',
+    effects: { mood: -2, stress: 1, will: 1 },
+    result: '你把琴放到一边，甩了甩手。虽然有点懊恼今天练得不够好，但你知道明天再拿起它时，手指会比今天听话。'
+  },
+
+  /* ---------- 练球（需拥有运动装备） ---------- */
+  {
+    id: 'hobby_sport_practice', type: 'hobby', hobby: 'sport', title: '练到天黑', icon: '🏃', weight: 10, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '天快黑了，你还在练那个动作。是再练一会儿，还是回家写作业？',
+    choices: [
+      { text: '练到天黑透才回家', hint: '体质↑ 毅力↑ 心情↑ 压力↑ 学业↓', effects: { body: 1, will: 1, mood: 2, stress: 1, knowledge: -2 }, result: '你终于把那个动作做顺了，汗把衣服都浸透。回家时灯已经亮了，作业本摊在桌上等着你，你只能哈欠连天地赶。' },
+      { text: '练一会儿就收，回家写作业', hint: '体质↑ 心情↑ 压力↓ 毅力↓', effects: { body: 1, mood: 2, stress: -1, will: -1 }, result: '你投了二十来个球，手心出了点汗，见好就收。回家把作业写完，还有时间看一会儿电视——就是那股狠劲，好像松了一点。' }
+    ]
+  },
+  {
+    id: 'hobby_sport_window', type: 'hobby', hobby: 'sport', title: '球砸到窗台', icon: '🪟', weight: 8, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '一个没接稳，球“砰”地砸到旁边人家的窗台上，窗玻璃晃晃悠悠。四周一下子安静了。',
+    choices: [
+      { text: '上门道歉，把事情说清楚', hint: '情商↑ 毅力↑ 心情↓ 压力↑', effects: { eq: 1, will: 1, mood: -2, stress: 2 }, result: '你硬着头皮敲了门，低着头把事情说了。人家看你是小孩，没多为难，只提醒你下次小心。回家的路上，你心里反倒踏实了。' },
+      { text: '捡起球装作无事发生', hint: '心情↑ 压力↓ 情商↓', effects: { mood: 1, stress: -1, eq: -1 }, result: '你抱着球溜得飞快，谁也没看见。可接下来好几天，每次路过那扇窗你都会绕道走——没被发现的错事，比被骂还让人心虚。' }
+    ]
+  },
+  {
+    id: 'hobby_sport_swish', type: 'hobby', hobby: 'sport', title: '漂亮的进球', icon: '🏀', weight: 8, minGrade: 1, maxGrade: 6, valence: 1, auto: true,
+    desc: '你起跳、出手，球在空中划出一道弧线——',
+    effects: { body: 1, charm: 1, mood: 4, stress: -2 },
+    result: '“刷”的一声，空心入网。你自己都忍不住握了下拳头。旁边路过的大人笑着说了句“好球”，你练得更起劲了。'
+  },
+  {
+    id: 'hobby_sport_twist', type: 'hobby', hobby: 'sport', title: '崴了一下', icon: '🦶', weight: 7, minGrade: 1, maxGrade: 6, valence: -1, auto: true,
+    desc: '落地时脚下一滑，脚踝传来一阵酸痛。',
+    effects: { body: -1, mood: -2, will: 1 },
+    result: '你龇牙咧嘴地坐到场边，脚踝有点红肿。今天只能到这里了，但你记住了这个动作错在哪儿——下次不会再犯。'
+  },
+
+  /* ---------- 玩电脑（需拥有家用电脑） ---------- */
+  {
+    id: 'hobby_pc_draw', type: 'hobby', hobby: 'pc', title: '电脑前的一小时', icon: '💻', weight: 10, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '电脑打开了，先干点什么好呢？',
+    choices: [
+      { text: '跟着教程练打字、用画图软件乱涂', hint: '智力↑ 心情↑ 压力↓ 学业↓', effects: { intel: 1, mood: 2, stress: -2, knowledge: -1 }, result: '你学会了盲打几个键，还在画图软件里画了一张歪歪扭扭的笑脸。手指在键盘上越走越顺——只是作业又要晚点写了。' },
+      { text: '点开动画片，一看就停不下来', hint: '心情↑↑ 压力↓ 毅力↓ 学业↓', effects: { mood: 4, stress: -2, will: -1, knowledge: -2 }, result: '一集接一集，等回过神天已经暗了。你伸了个懒腰，觉得好久没这么痛快——就是站起来时，腿有点麻。' }
+    ]
+  },
+  {
+    id: 'hobby_pc_broken', type: 'hobby', hobby: 'pc', title: '电脑蓝屏了', icon: '⚠️', weight: 8, minGrade: 2, maxGrade: 6, valence: 0,
+    desc: '你正玩得起劲，屏幕突然一蓝，不动了。大人马上要回来了。',
+    choices: [
+      { text: '试着自己捣鼓，把它修好', hint: '看智力：修好了智力↑ 心情↑ ｜ 弄坏了挨训', gamble: { stat: 'intel', base: 0.45, span: 0.015, success: { effects: { intel: 1, will: 1, mood: 3, stress: -1 }, result: '你照着平时看大人操作的样子，重启、拔插线、再开机——屏幕居然亮了！你长出一口气，偷偷把这段记在了心里。' }, fail: { effects: { mood: -3, stress: 2, familyRel: -1 }, result: '你按了几下，屏幕没亮，还弹出了一串看不懂的英文。大人回来看了一眼，沉着脸说了你两句，你缩着脖子不敢吭声。' } } },
+      { text: '老老实实等大人回来处理', hint: '情商↑ 家人亲密↑ 心情↓ 压力↓', effects: { eq: 1, familyRel: 2, mood: -2, stress: -1 }, result: '你有点心虚地坐在旁边，等大人回来把事情说了。大人没怎么怪你，打了个电话就弄好了。虽然被念叨“下次别乱按”，但心里是踏实的。' }
+    ]
+  },
+  {
+    id: 'hobby_pc_learn', type: 'hobby', hobby: 'pc', title: '屏幕里的新世界', icon: '🌐', weight: 8, minGrade: 1, maxGrade: 6, valence: 1, auto: true,
+    desc: '你随手点开一个科普小视频，居然看得入了迷。',
+    effects: { intel: 1, mood: 2, stress: -1 },
+    result: '原来恐龙有羽毛，原来星星也会死掉。你一口气看了好几个短片，脑子里装满了新奇的东西——比动画片有意思多了。'
+  },
+  {
+    id: 'hobby_pc_over', type: 'hobby', hobby: 'pc', title: '被赶下来了', icon: '⏰', weight: 7, minGrade: 1, maxGrade: 6, valence: -1, auto: true,
+    desc: '说好只玩半小时，可你一抬头，窗外天都黑了。',
+    effects: { mood: -3, stress: 2, intel: 1 },
+    result: '大人走过来看了一眼钟，二话不说拔了电源。你瘪着嘴坐回书桌前，脑子里还停留在游戏画面上——刚才上手试的那些操作，倒也不算白玩。'
+  }
+];
+
+const EVENTS = [...STUDY_EVENTS, ...FRIEND_EVENTS, ...FAMILY_EVENTS, ...PLACE_EVENTS, ...FAMILY_EVENTS_2, ...FRIEND_EVENTS_2, ...HOBBY_EVENTS];
