@@ -2,10 +2,18 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>人生模拟器 · 小学时代</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎒</text></svg>">
 <meta name="description" content="人生模拟器 Demo：随机投胎，从小学一年级开始，一周一回合，用 10 点体力决定怎么长大。">
+<meta name="theme-color" content="#f5efe1">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="人生模拟">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -52,6 +60,10 @@
             <button class="btn btn-outline btn-lg" data-action="continue-game" id="btn-continue" hidden>继续上次的人生</button>
           </div>
           <p class="hero-note">出生 + 小学阶段 Demo · 约 60 回合 · 自动存档 · 可完整玩到六年级毕业</p>
+          <button class="install-chip" id="btn-install" type="button" hidden>
+            <span class="install-ico" aria-hidden="true">📲</span>
+            <span class="install-text"><b class="install-label">安装到桌面</b><small>像 App 一样打开 · 断网也能玩</small></span>
+          </button>
         </div>
 
         <div class="hero-art" aria-hidden="true">
@@ -239,5 +251,6 @@
 <script src="events2.js"></script>
 <script src="game.js"></script>
 <script src="ui.js"></script>
+<script src="pwa.js"></script>
 </body>
 </html>

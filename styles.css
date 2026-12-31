@@ -1025,3 +1025,40 @@ img, svg { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+
+/* ==========================================================================
+   PWA：安装入口、安装引导与独立窗口
+   ========================================================================== */
+.install-chip {
+  display: inline-flex; align-items: center; gap: 10px;
+  margin-top: 16px; padding: 8px 15px 8px 10px;
+  border: 1.5px dashed rgba(223, 106, 76, .55); border-radius: 16px;
+  background: rgba(255, 253, 248, .78);
+  color: var(--ink); font-family: inherit; text-align: left; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(84, 65, 40, .07);
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease, background .16s ease;
+}
+.install-chip:hover { transform: translateY(-2px); border-color: var(--coral); background: var(--paper); box-shadow: 0 8px 20px rgba(84, 65, 40, .12); }
+.install-chip:active { transform: translateY(0); }
+.install-chip[hidden] { display: none; }
+.install-chip:focus-visible { outline: 3px solid rgba(79, 127, 163, .45); outline-offset: 2px; }
+.install-ico { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--coral-soft); font-size: 16px; }
+.install-text { display: grid; line-height: 1.35; }
+.install-text b { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.install-text small { font-size: 11px; color: var(--ink-soft); }
+
+/* iOS 安装引导弹窗 */
+.install-guide .guide-share {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; margin: 0 2px;
+  vertical-align: -6px; border-radius: 8px; background: var(--blue-soft); color: var(--blue-deep);
+}
+.install-guide .guide-sub { font-size: 12.5px; color: var(--ink-faint); margin-bottom: 18px; }
+
+/* 已安装（独立窗口）：隐藏安装按钮；给带刘海 / Home 指示条的机型留安全区 */
+html.is-standalone .install-chip { display: none; }
+body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+.toast { bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+
+@media (max-width: 640px) {
+  .install-chip { margin: 14px auto 0; }
+}
