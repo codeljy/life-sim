@@ -383,6 +383,7 @@ function renderGame() {
     <header class="topbar">
       ${brandHtml(false)}
       <div class="topbar-actions">
+        <button class="topbar-btn topbar-help" data-action="open-help" title="玩法与规则"><span>❓</span><span class="topbar-label">帮助</span></button>
         <button class="topbar-btn" data-action="open-timeline"><span>📖</span><span>成长记录</span></button>
         <button class="topbar-btn" data-action="restart-request"><span>🎲</span><span>重新投胎</span></button>
       </div>
@@ -483,6 +484,25 @@ function renderGame() {
 /* ==========================================================================
    事件弹窗
    ========================================================================== */
+/* 普通选项的概率行：只列「这次有概率涨」或「已满」的五维；必涨的不标概率 */
+function choiceChanceLine(effects, sourceType) {
+  if (!effects) return '';
+  const items = [];
+  for (const k of CORE_KEYS) {
+    const raw = effects[k];
+    if (!(raw > 0)) continue;
+    const m = STAT_META[k];
+    const p = statGainChance(k, raw, sourceType);
+    if (p <= 0) {
+      items.push(`<span class="chance-item full">${m.icon}${m.label} 已满</span>`);
+    } else if (p < 1 - 1e-9) {
+      items.push(`<span class="chance-item">${m.icon}${m.label} <b>${Math.max(1, Math.round(p * 100))}%</b></span>`);
+    }
+  }
+  if (!items.length) return '';
+  return `<small class="chance-line" title="涨1概率 = 这次行动该属性 +1 的概率，不是必涨；小学阶段原始点数约折算 30%，离上限越近越低；必涨时不标"><em>涨1概率</em>${items.join('')}</small>`;
+}
+
 function renderEventModal() {
   if (!pending || pending.kind !== 'event') return;
   const { event, ctx, sourceType, isIntro } = pending;
@@ -505,6 +525,8 @@ function renderEventModal() {
             if (c.gamble) {
               const pct = Math.round(gambleChance(c.gamble) * 100);
               extra = `<small class="gamble-line"><span class="gamble-tag">🎲 看${gambleStatLabel(c.gamble)}</span>成功率约 <b>${pct}%</b></small>`;
+            } else {
+              extra = choiceChanceLine(c.effects, sourceType);
             }
             return `<button class="choice-btn${c.gamble ? ' has-gamble' : ''}" data-action="choose" data-idx="${i}" ${i === 0 ? 'data-autofocus' : ''}>
             <span class="choice-key">${'ABC'[i] || (i + 1)}</span>
@@ -875,6 +897,63 @@ function renderEnd() {
 }
 
 /* ==========================================================================
+   帮助与首次引导
+   ========================================================================== */
+const GUIDE_KEY = 'life-sim-guide-seen-v1';
+let guideMemory = false;
+
+function guideSeen() {
+  if (guideMemory) return true;
+  try { return localStorage.getItem(GUIDE_KEY) === '1'; } catch (err) { return false; }
+}
+function markGuideSeen() {
+  guideMemory = true;
+  try { localStorage.setItem(GUIDE_KEY, '1'); } catch (err) { /* ignore */ }
+}
+
+function openOnboarding() {
+  markGuideSeen();
+  setModal(`<div class="onboarding-modal">
+    <div class="modal-topline"><span class="ev-type">🧭 新手指引</span><button class="modal-close-x" data-action="close-modal" aria-label="关闭引导">✕</button></div>
+    <h2 class="modal-title" id="modal-title">第一次来？三句话说清</h2>
+    <ul class="help-list">
+      <li><b>每周 10 点体力</b>做行动（学习 3 · 朋友 2 · 家人 2 · 场所 2–3），用完就结束本周；每 10 周期末考。</li>
+      <li><b>五维不是必涨</b>选项旁的「30%」是这次 +1 的概率；离上限越近越低，到上限要等升学解锁。</li>
+      <li><b>身体和状态要顾</b>体质差学习打折、连学易病倒；一年运动、社交太少，体质 / 魅力会掉。</li>
+    </ul>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" data-action="onboarding-help">看完整规则</button>
+      <button class="btn btn-primary" data-action="close-modal" data-autofocus>知道了，开始第一周 <span class="btn-arrow">→</span></button>
+    </div>
+  </div>`, { narrow: true });
+}
+
+function openHelp() {
+  setModal(`<div class="help-modal">
+    <div class="modal-topline"><span class="ev-type">🧭 玩法与规则</span><button class="modal-close-x" data-action="close-modal" aria-label="关闭帮助">✕</button></div>
+    <h2 class="modal-title" id="modal-title">一分钟看懂怎么玩</h2>
+    <ul class="help-list">
+      <li><b>回合</b>一周一回合，每周 10 点体力：学习 3 · 朋友 2 · 家人 2 · 场所 2–3，用完就结束本周。每学年 10 周，第 10 周末期末考；六年读完毕业。</li>
+      <li><b>属性</b>智力 / 体质 / 情商 / 魅力 / 毅力 五个维度 + 学业。智力、体质、魅力上限看天赋，情商、毅力人人相同；升学解锁上限（85 → 105 → 125 → 145 → 160 → 200）。</li>
+      <li><b>概率成长</b>选项旁的「智力 30%」是这次该属性 +1 的概率，不是必涨：小学阶段原始点数约折算 30%，离上限越近概率越低，到上限显示「已满」。</li>
+      <li><b>看发挥 🎲</b>按对应属性算成功率，成了收益高、砸了有代价；成功率已标在选项上。</li>
+      <li><b>状态与身体</b>心情好、压力低，学习和考试更稳；体质差学习效率打折，一周连学 3 次以上可能病倒；一年运动少于 3 次掉体质、社交少于 3 次掉魅力（有兜底值）。</li>
+      <li><b>取舍与风险</b>每个选项都有得有失；朋友 / 家人 / 场所可能触发纯负面事件，越不合拍越容易。</li>
+      <li><b>存档</b>自动保存；顶栏「📖 成长记录」可回看；页面底部的版本号变了，就说明更新了。</li>
+    </ul>
+    <div class="modal-actions"><button class="btn btn-primary" data-action="close-modal" data-autofocus>知道了</button></div>
+  </div>`, { narrow: true });
+}
+
+/* 首次玩（本机没看过引导）且刚进入游戏主界面时，弹一次轻量说明 */
+function maybeShowOnboarding() {
+  if (guideSeen()) return false;
+  if (!state || !state.introDone || pending) return false;
+  openOnboarding();
+  return true;
+}
+
+/* ==========================================================================
    事件委托
    ========================================================================== */
 function handleClick(ev) {
@@ -903,6 +982,8 @@ function handleClick(ev) {
     case 'exam-continue': onExamContinue(); break;
 
     case 'close-modal': dismissModal(); break;
+    case 'open-help': openHelp(); break;
+    case 'onboarding-help': openHelp(); break;
     case 'open-timeline': openTimeline(); break;
     case 'restart-request': openRestartConfirm(); break;
     case 'confirm-restart': onConfirmRestart(); break;
@@ -938,5 +1019,6 @@ window.__lifeSim = {
   statCap, statCapFor, stageUnlock, stageIndex, stageDecay, STAGE_CAPS, STAGE_DECAY, MAX_STAT, STAT_BASE, AGE_START,
   AGING_RULES, applyAging, applyNeglect, rollStatGain, talentRank, NEGLECT, FLOOR_STAT,
   CORE_KEYS, STAT_KEYS, TALENT_STATS, CRYSTAL_UNLOCK_STAGE, FINAL_CAP_DYNAMIC, examParts,
-  buildReaction, buildGraduation, saveGame, loadSave, clearSave
+  buildReaction, buildGraduation, saveGame, loadSave, clearSave,
+  statGainChance, openHelp, maybeShowOnboarding
 };

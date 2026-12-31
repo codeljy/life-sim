@@ -132,6 +132,31 @@ function rollStatGain(expected) {
   return base + (Math.random() < frac ? 1 : 0);
 }
 
+/**
+ * 某个选项对某条属性这次「涨 1 点」的概率（0–1），给选项上的概率标签用。
+ * 与 applyEffects 里属性成长同一套折算：学段系数 × 距上限衰减 × 周数系数；
+ * 小于 1 时按概率进位，所以概率就是期望的小数部分；等于 1 表示必涨。
+ */
+function statGainChance(key, rawVal, sourceType) {
+  if (!STAT_KEYS.includes(key) || !(rawVal > 0)) return 0;
+  const s = state;
+  if (!s || !s.stats) return 0;
+  let val = Number(rawVal) || 0;
+  const st = sourceType || 'none';
+  if (st === 'place' && (key === 'body' || key === 'charm') && s.talent && s.talent.id === 'sport') {
+    val = Math.ceil(val * 1.3);
+  }
+  const cap = statCapFor(s.finalCaps, key, s.grade);
+  const room = cap - s.stats[key];
+  if (room <= 0) return 0;
+  const soft = clamp(room / SOFT_ZONE, 0, 1);
+  const k = (st !== 'exam' && st !== 'vacation') ? turnScale() : 1;
+  const expected = val * stageDecay(s.grade) * soft * k;
+  const base = Math.floor(expected + 1e-9);
+  if (base >= 1) return 1;
+  return clamp(expected - base, 0, 1);
+}
+
 /* ---------- 学年结算：成长看“一年”，不看“多少回合” ----------
  * 一学年排 10 周也好、42 周也好，这一年总共能长多少分是定的。
  * 单周收益按 WEEKS_REF / WEEKS_PER_GRADE 缩放：周数翻几倍，每周就只涨几分之一。
@@ -808,6 +833,7 @@ function continueGame() {
   showScreen('game');
   renderGame();
   showToast('欢迎回来，继续你的人生');
+  if (typeof maybeShowOnboarding === 'function') maybeShowOnboarding();
 }
 
 function clearModalState() {
@@ -994,6 +1020,7 @@ function onContinueEvent() {
     renderGame();
     saveGame();
     showToast('一年级开学啦，第一周开始 ⚡');
+    if (typeof maybeShowOnboarding === 'function') maybeShowOnboarding();
   } else {
     renderGame();
     saveGame();
