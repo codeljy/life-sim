@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人生模拟器 · 小学时代</title>
+<meta name="description" content="人生模拟器 Demo：随机投胎，从小学一年级开始，一周一回合，用 10 点体力决定怎么长大。">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ 开始页 ============ -->
+  <section id="screen-start" class="screen active">
+    <div class="page-shell landing-shell">
+      <header class="landing-nav">
+        <div class="brand">
+          <span class="brand-seal">人</span>
+          <span class="brand-copy">人生模拟器<small>LIFE SIMULATOR</small></span>
+        </div>
+        <span class="chapter-pill">第一章 · 小学时代 <b>DEMO</b></span>
+      </header>
+
+      <main class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow"><i></i> 人生重开手账 · 从一声啼哭开始</div>
+          <h1>这一回，<br><span class="hl">你想怎么长大？</span></h1>
+          <p class="lead">随机抽一个出身，领一份出厂设置。从小学一年级到六年级，<strong>一周一回合</strong>，用每周 <strong>10 点体力</strong> 去学习、找朋友、陪家人、出门闯荡。</p>
+
+          <div class="feature-grid">
+            <div class="feature">
+              <span class="feature-ico" style="--fbg:#fbe6df">🎲</span>
+              <div><b>随机投胎</b><small>8 种家庭 · 5 种性格 · 天赋与怪癖</small></div>
+            </div>
+            <div class="feature">
+              <span class="feature-ico" style="--fbg:#f8ecd2">⚡</span>
+              <div><b>一周一回合</b><small>10 点体力，四类行动自由分配</small></div>
+            </div>
+            <div class="feature">
+              <span class="feature-ico" style="--fbg:#e3eff6">🫧</span>
+              <div><b>选择有来有回</b><small>每步都有取舍，没把握的可以“看发挥”</small></div>
+            </div>
+            <div class="feature">
+              <span class="feature-ico" style="--fbg:#e4efe2">🎓</span>
+              <div><b>六年成长</b><small>期末成绩、毕业画像与成长手账</small></div>
+            </div>
+          </div>
+
+          <div class="hero-cta">
+            <button class="btn btn-primary btn-xl" data-action="new-game">投胎，开始新人生 <span class="btn-arrow">→</span></button>
+            <button class="btn btn-outline btn-lg" data-action="continue-game" id="btn-continue" hidden>继续上次的人生</button>
+          </div>
+          <p class="hero-note">出生 + 小学阶段 Demo · 约 60 回合 · 自动存档 · 可完整玩到六年级毕业</p>
+        </div>
+
+        <div class="hero-art" aria-hidden="true">
+          <div class="polaroid">
+            <span class="polaroid-tape"></span>
+            <div class="polaroid-art">
+              <svg viewBox="0 0 560 420" role="img" aria-label="开学第一天的校园插画">
+                <defs>
+                  <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#cfe5ef"/>
+                    <stop offset="0.62" stop-color="#e9eee2"/>
+                    <stop offset="1" stop-color="#f8edd7"/>
+                  </linearGradient>
+                  <clipPath id="sceneClip"><rect width="560" height="420" rx="4"/></clipPath>
+                </defs>
+                <g clip-path="url(#sceneClip)">
+                  <rect width="560" height="420" fill="url(#skyGrad)"/>
+                  <!-- 太阳 -->
+                  <g transform="translate(458 80)">
+                    <circle r="52" fill="#f7d27a" opacity=".32"/>
+                    <circle r="33" fill="#f2b94b"/>
+                    <g stroke="#e5a637" stroke-width="5" stroke-linecap="round">
+                      <line y1="-44" y2="-55"/><line y1="44" y2="55"/><line x1="-44" x2="-55"/><line x1="44" x2="55"/>
+                      <line x1="31" y1="-31" x2="39" y2="-39"/><line x1="-31" y1="31" x2="-39" y2="39"/>
+                      <line x1="31" y1="31" x2="39" y2="39"/><line x1="-31" y1="-31" x2="-39" y2="-39"/>
+                    </g>
+                  </g>
+                  <!-- 云朵 -->
+                  <g fill="#fffdf8" opacity=".86">
+                    <ellipse cx="118" cy="88" rx="46" ry="18"/><ellipse cx="150" cy="74" rx="32" ry="21"/><ellipse cx="86" cy="78" rx="24" ry="15"/>
+                    <ellipse cx="332" cy="120" rx="38" ry="14"/><ellipse cx="360" cy="110" rx="26" ry="15"/>
+                  </g>
+                  <!-- 小鸟 -->
+                  <g fill="none" stroke="#768b93" stroke-width="2.4" stroke-linecap="round">
+                    <path d="M238 72 q 6 -6 12 0 q 6 -6 12 0"/>
+                    <path d="M272 56 q 5 -5 10 0 q 5 -5 10 0"/>
+                  </g>
+                  <!-- 远山 -->
+                  <path d="M0 300 C 70 250 130 250 190 285 C 250 318 310 270 370 280 C 440 290 500 262 560 272 L560 420 L0 420 Z" fill="#b9d2b0"/>
+                  <path d="M0 336 C 100 300 180 300 280 322 C 370 342 470 306 560 316 L560 420 L0 420 Z" fill="#97bb8d"/>
+                  <path d="M0 356 C 170 340 380 342 560 356 L560 420 L0 420 Z" fill="#f1e0be"/>
+
+                  <!-- 学校 -->
+                  <g>
+                    <rect x="384" y="126" width="3.5" height="52" rx="1.5" fill="#8a6c4f"/>
+                    <path d="M386 130 L420 136 L416 148 L386 156 Z" fill="#d94b3d"/>
+                    <path d="M276 234 L384 176 L492 234 Z" fill="#d76a4c"/>
+                    <path d="M276 234 L492 234 L486 242 L282 242 Z" fill="#b95036"/>
+                    <rect x="296" y="232" width="176" height="112" rx="4" fill="#f9e8c6"/>
+                    <rect x="296" y="326" width="176" height="18" fill="#ead1a4"/>
+                    <circle cx="384" cy="211" r="14" fill="#fff8e7" stroke="#b95036" stroke-width="3"/>
+                    <path d="M384 211 L384 203 M384 211 L390 214" stroke="#6b4a3a" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+                    <!-- 窗户 -->
+                    <g fill="#bcdce8" stroke="#fffaf0" stroke-width="4">
+                      <rect x="316" y="252" width="28" height="30" rx="3"/>
+                      <rect x="370" y="252" width="28" height="30" rx="3"/>
+                      <rect x="425" y="252" width="28" height="30" rx="3"/>
+                      <rect x="316" y="296" width="28" height="30" rx="3"/>
+                      <rect x="425" y="296" width="28" height="30" rx="3"/>
+                    </g>
+                    <g stroke="#fffaf0" stroke-width="3">
+                      <line x1="330" y1="252" x2="330" y2="282"/><line x1="316" y1="267" x2="344" y2="267"/>
+                      <line x1="384" y1="252" x2="384" y2="282"/><line x1="370" y1="267" x2="398" y2="267"/>
+                      <line x1="439" y1="252" x2="439" y2="282"/><line x1="425" y1="267" x2="453" y2="267"/>
+                      <line x1="330" y1="296" x2="330" y2="326"/><line x1="316" y1="311" x2="344" y2="311"/>
+                      <line x1="439" y1="296" x2="439" y2="326"/><line x1="425" y1="311" x2="453" y2="311"/>
+                    </g>
+                    <!-- 门 -->
+                    <path d="M366 300 Q366 282 384 282 Q402 282 402 300 L402 344 L366 344 Z" fill="#557f9c"/>
+                    <path d="M372 344 L372 302 Q372 289 384 289 Q396 289 396 302 L396 344" fill="none" stroke="#84a8bd" stroke-width="2.5"/>
+                    <circle cx="393" cy="316" r="2.4" fill="#f7d27a"/>
+                    <rect x="356" y="344" width="56" height="6" rx="2" fill="#d8c09a"/>
+                    <rect x="348" y="350" width="72" height="6" rx="2" fill="#cbb28b"/>
+                  </g>
+
+                  <!-- 小路 -->
+                  <path d="M 362 352 C 344 378 300 396 258 420 L 332 420 C 352 397 380 374 404 352 Z" fill="#f8ecd5" opacity=".95"/>
+
+                  <!-- 树 -->
+                  <g>
+                    <rect x="116" y="304" width="13" height="48" rx="5" fill="#8b6a4a"/>
+                    <circle cx="112" cy="288" r="26" fill="#6f9b72"/>
+                    <circle cx="142" cy="280" r="32" fill="#7fa77a"/>
+                    <circle cx="122" cy="262" r="28" fill="#8ab383"/>
+                    <circle cx="108" cy="270" r="7" fill="#a5c99a" opacity=".75"/>
+                    <circle cx="134" cy="256" r="6" fill="#a5c99a" opacity=".7"/>
+                  </g>
+                  <!-- 灌木 -->
+                  <g>
+                    <ellipse cx="502" cy="348" rx="28" ry="16" fill="#7fa77a"/>
+                    <ellipse cx="524" cy="351" rx="19" ry="12" fill="#6f9b72"/>
+                    <ellipse cx="486" cy="352" rx="16" ry="10" fill="#8ab383"/>
+                  </g>
+
+                  <!-- 纸飞机 -->
+                  <path d="M 214 196 C 230 162 232 138 248 126" fill="none" stroke="#fffdf8" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 8"/>
+                  <g transform="translate(246 114) rotate(-6)">
+                    <path d="M0 0 L44 11 L11 21 L15 11 Z" fill="#fffdf8"/>
+                    <path d="M15 11 L44 11" stroke="#d3c0a5" stroke-width="1.6"/>
+                  </g>
+
+                  <!-- 背书包的小孩 -->
+                  <g transform="translate(154 310)">
+                    <ellipse cx="18" cy="82" rx="26" ry="6" fill="#7c6a4d" opacity=".2"/>
+                    <rect x="5" y="42" width="9" height="28" rx="4.5" fill="#3f5366" transform="rotate(8 9 56)"/>
+                    <rect x="21" y="42" width="9" height="28" rx="4.5" fill="#3f5366" transform="rotate(-10 25 56)"/>
+                    <ellipse cx="9" cy="72" rx="10" ry="5" fill="#d96a4d"/>
+                    <ellipse cx="34" cy="71" rx="10" ry="5" fill="#d96a4d"/>
+                    <rect x="-13" y="8" width="22" height="36" rx="9" fill="#4f7fa3"/>
+                    <rect x="-8" y="17" width="12" height="15" rx="4" fill="#7fa6c2"/>
+                    <rect x="2" y="8" width="28" height="40" rx="12" fill="#e8b04a"/>
+                    <path d="M28 16 Q 42 22 46 34" stroke="#f2c9a5" stroke-width="7" stroke-linecap="round" fill="none"/>
+                    <circle cx="16" cy="-8" r="15" fill="#f6d1b0"/>
+                    <path d="M1 -10 Q 4 -28 20 -25 Q 34 -23 31 -8 Q 24 -16 12 -14 Q 6 -13 1 -10 Z" fill="#3b2f2a"/>
+                    <circle cx="11" cy="-7" r="1.7" fill="#3b2f2a"/>
+                    <circle cx="21" cy="-7" r="1.7" fill="#3b2f2a"/>
+                    <path d="M13 -1 Q16 2.5 19 -1" stroke="#b9654f" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+                    <circle cx="7.5" cy="-1.5" r="2.6" fill="#f0a08b" opacity=".6"/>
+                    <circle cx="24.5" cy="-1.5" r="2.6" fill="#f0a08b" opacity=".6"/>
+                  </g>
+
+                  <!-- 小花 -->
+                  <g>
+                    <circle cx="76" cy="386" r="4.5" fill="#f2b94b"/><circle cx="76" cy="386" r="1.8" fill="#fff8e7"/>
+                    <circle cx="94" cy="398" r="4" fill="#e88568"/><circle cx="94" cy="398" r="1.6" fill="#fff8e7"/>
+                    <circle cx="462" cy="392" r="4.5" fill="#fffdf8"/><circle cx="462" cy="392" r="1.8" fill="#f2b94b"/>
+                    <circle cx="480" cy="402" r="3.6" fill="#f2b94b"/><circle cx="480" cy="402" r="1.4" fill="#fff8e7"/>
+                  </g>
+                </g>
+                <rect width="560" height="420" rx="4" fill="none" stroke="rgba(70,50,30,.08)" stroke-width="2"/>
+              </svg>
+            </div>
+            <div class="polaroid-caption">
+              <span>一年（2）班 · 开学第一天</span>
+              <small>小时候 · 晴</small>
+            </div>
+          </div>
+
+          <div class="float-card fc-friend">
+            <span class="fc-ico">🤝</span>
+            <div><small>新同桌</small><b>小太阳 · 乐乐</b><em>契合度 86% · 很合拍</em></div>
+          </div>
+          <div class="float-card fc-energy">
+            <div class="fc-energy-top"><span>本周体力</span><span>⚡</span></div>
+            <b>10<small>/10</small></b>
+            <div class="fc-pips"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="float-card fc-score">
+            <div><small>期末成绩单</small><b>98<span>分</span></b></div>
+            <span class="stamp-sm">优秀</span>
+          </div>
+          <span class="doodle d-star">✦</span>
+          <span class="doodle d-ring"></span>
+          <span class="doodle d-swirl">〰</span>
+        </div>
+      </main>
+
+      <footer class="landing-foot">
+        <span>人生模拟器 · 第一章：小学时代</span>
+        <span class="foot-next">下一章预告：初中 · 中考 · 职高 / 普高 · 大学 · 研究生 · 博士</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ============ 出生页 ============ -->
+  <section id="screen-birth" class="screen"><div id="birth-content"></div></section>
+
+  <!-- ============ 游戏页 ============ -->
+  <section id="screen-game" class="screen"><div id="game-content"></div></section>
+
+  <!-- ============ 毕业页 ============ -->
+  <section id="screen-end" class="screen"><div id="end-content"></div></section>
+</div>
+
+<!-- ============ 弹窗 ============ -->
+<div id="modal-root" class="modal-overlay" hidden>
+  <div class="modal-card" id="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"></div>
+</div>
+
+<!-- ============ 轻提示 ============ -->
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="events.js"></script>
+<script src="events2.js"></script>
+<script src="game.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

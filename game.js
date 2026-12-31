@@ -1,0 +1,1015 @@
+/* ==========================================================================
+   人生模拟器 · 核心逻辑：出生、属性、事件权重、结算、考试、存档
+   ========================================================================== */
+
+'use strict';
+
+const STAT_KEYS = ['intel', 'body', 'eq', 'charm', 'will'];
+
+const STAT_META = {
+  intel: { key: 'intel', label: '智力', icon: '🧠', color: '#4f7fa3', soft: '#e3eff6' },
+  body:  { key: 'body',  label: '体质', icon: '💪', color: '#5c886c', soft: '#e3efe2' },
+  eq:    { key: 'eq',    label: '情商', icon: '🫶', color: '#d97958', soft: '#fbe7df' },
+  charm: { key: 'charm', label: '魅力', icon: '✨', color: '#c28727', soft: '#f9ecd0' },
+  will:  { key: 'will',  label: '毅力', icon: '🧗', color: '#7a5a7d', soft: '#efe6f0' }
+};
+
+const EFFECT_META = {
+  knowledge: { label: '学业', icon: '📖' },
+  intel:     { label: '智力', icon: '🧠' },
+  body:      { label: '体质', icon: '💪' },
+  eq:        { label: '情商', icon: '🫶' },
+  charm:     { label: '魅力', icon: '✨' },
+  will:      { label: '毅力', icon: '🧗' },
+  mood:      { label: '心情', icon: '😊' },
+  stress:    { label: '压力', icon: '😮‍💨' },
+  familyRel: { label: '家人亲密', icon: '🏠' },
+  friendRel: { label: '朋友好感', icon: '🤝' },
+  mastery:   { label: '融会贯通', icon: '🎯' }
+};
+
+const EFFECT_ORDER = ['knowledge', 'intel', 'body', 'eq', 'charm', 'will', 'mood', 'stress', 'familyRel', 'friendRel'];
+
+let state = null;
+let pendingBirth = null;
+let pending = null;
+let rerollsLeft = 2;
+
+/* ---------- 小工具 ---------- */
+function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
+function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function pickOne(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function mean(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0; }
+function signed(n) { return (n > 0 ? '+' : '') + n; }
+
+function weightedPick(items, weights) {
+  let total = 0;
+  for (const w of weights) total += Math.max(0, w);
+  if (total <= 0) return pickOne(items);
+  let r = Math.random() * total;
+  for (let i = 0; i < items.length; i++) {
+    r -= Math.max(0, weights[i]);
+    if (r <= 0) return items[i];
+  }
+  return items[items.length - 1];
+}
+
+function fmt(text, ctx) {
+  return String(text == null ? '' : text).replace(/\{(\w+)\}/g, (m, key) => {
+    if (key === 'friend') return ctx && ctx.friend ? ctx.friend.name : '朋友';
+    if (key === 'name') return state ? state.name : '你';
+    if (key === 'place') return ctx && ctx.place ? ctx.place.name : '外面';
+    return m;
+  });
+}
+
+function brief(text, max) {
+  const t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+  const limit = max || 46;
+  return t.length > limit ? t.slice(0, limit) + '…' : t;
+}
+
+function archetypeOf(friend) {
+  return FRIEND_ARCHETYPES[friend.archetype] || FRIEND_ARCHETYPES.sunny;
+}
+
+function compatClass(compat) {
+  if (compat >= 75) return '';
+  if (compat >= 55) return 'mid';
+  return 'low';
+}
+
+function compatWord(compat) {
+  if (compat >= 75) return '很合拍';
+  if (compat >= 55) return '还不错';
+  if (compat >= 40) return '需要磨合';
+  return '容易摩擦';
+}
+
+function makeDiff(key, delta) {
+  const meta = EFFECT_META[key] || { label: key };
+  return {
+    key,
+    label: meta.label,
+    delta,
+    good: key === 'stress' ? delta < 0 : delta > 0
+  };
+}
+
+/* 关系越亲近，再往上加就越难：70 以后明显放缓，90 左右基本稳定 */
+function relationFactor(cur) {
+  return Math.pow(clamp((100 - cur) / 60, 0, 1), 1.6) * 0.95 + 0.02;
+}
+
+/* ==========================================================================
+   出生
+   ========================================================================== */
+function rollBirth() {
+  const family = weightedPick(FAMILIES, FAMILIES.map(f => f.weight));
+  const personality = pickOne(PERSONALITIES);
+  const talent = pickOne(TALENTS);
+  const quirk = pickOne(QUIRKS);
+  const name = pickOne(NAMES);
+  const avatar = pickOne(AVATARS);
+  const avatarColor = pickOne(AVATAR_COLORS);
+
+  const stats = {};
+  for (const k of STAT_KEYS) {
+    stats[k] = clamp(randInt(38, 60) + (family.mods[k] || 0) + (personality.mods[k] || 0), 8, 92);
+  }
+  stats.mood = clamp(62 + (family.mods.mood || 0) + (personality.mods.mood || 0) + randInt(-5, 5), 18, 92);
+  stats.stress = clamp(18 + (family.mods.stress || 0) + (personality.mods.stress || 0) + randInt(-4, 6), 4, 82);
+  stats.knowledge = 0;
+  const familyRel = clamp(58 + (family.mods.familyRel || 0) + randInt(-5, 5), 12, 92);
+
+  return {
+    family, personality, talent, quirk, name, avatar, avatarColor,
+    stats, familyRel,
+    code: String(randInt(100000, 999999))
+  };
+}
+
+function makeFriend(s, metAs) {
+  const usedNames = new Set([s.name, ...s.friends.map(f => f.name)]);
+  const usedAvatars = new Set([s.avatar, ...s.friends.map(f => f.avatar)]);
+  const namePool = NAMES.filter(n => !usedNames.has(n));
+  const avatarPool = AVATARS.filter(a => !usedAvatars.has(a));
+  const name = pickOne(namePool.length ? namePool : NAMES);
+  const avatar = pickOne(avatarPool.length ? avatarPool : AVATARS);
+
+  const usedArch = new Set(s.friends.map(f => f.archetype));
+  const archPool = Object.keys(FRIEND_ARCHETYPES).filter(id => !usedArch.has(id));
+  const archId = pickOne(archPool.length ? archPool : Object.keys(FRIEND_ARCHETYPES));
+  const arch = FRIEND_ARCHETYPES[archId];
+
+  const fstats = {};
+  for (const k of STAT_KEYS) {
+    fstats[k] = clamp(52 + (arch.mods[k] || 0) + randInt(-8, 8), 15, 90);
+  }
+
+  const base = COMPAT_MATRIX[s.personality.id][archId];
+  let compat = base + (s.stats.eq - 50) * 0.35 + (fstats.eq - 50) * 0.18 + randInt(-4, 4);
+  if (s.talent.id === 'social') compat += 4;
+  if (s.quirk.id === 'shy') compat -= 5;
+  compat = clamp(Math.round(compat), 15, 96);
+
+  let relation = 30 + compat * 0.25 + (s.stats.charm - 50) * 0.15 + randInt(-4, 4);
+  if (s.talent.id === 'social') relation += 6;
+  if (s.quirk.id === 'shy') relation -= 8;
+  relation = clamp(Math.round(relation), 18, 68);
+
+  return {
+    id: 'f' + (s.friendSeq++),
+    name, avatar, color: arch.color,
+    archetype: archId,
+    stats: fstats,
+    compat, relation, metAs,
+    metGrade: s.grade
+  };
+}
+
+function createInitialState(birth) {
+  const maxStamina = 10 + (birth.talent.id === 'energy' ? 1 : 0);
+  const s = {
+    name: birth.name,
+    avatar: birth.avatar,
+    avatarColor: birth.avatarColor,
+    code: birth.code,
+    family: birth.family,
+    personality: birth.personality,
+    talent: birth.talent,
+    quirk: birth.quirk,
+    grade: 1,
+    week: 1,
+    stamina: maxStamina,
+    maxStamina,
+    stats: Object.assign({}, birth.stats),
+    familyRel: birth.familyRel,
+    friends: [],
+    friendSeq: 1,
+    weekLog: [],
+    history: [],
+    exams: [],
+    recentEvents: [],
+    totals: { study: 0, friend: 0, family: 0, place: 0 },
+    mastery: 0,
+    introDone: false,
+    finished: false,
+    weeksPlayed: 0
+  };
+  s.friends.push(makeFriend(s, '幼儿园同学'));
+  s.friends.push(makeFriend(s, '一年级同桌'));
+  return s;
+}
+
+/* ==========================================================================
+   风险与事件权重（非学习行动：好事 / 坏事出现的概率）
+   ========================================================================== */
+
+function friendRisk(friend) {
+  const s = state;
+  let r = (100 - friend.compat) / 100 * 0.75
+        + (100 - friend.relation) / 100 * 0.45
+        + (55 - s.stats.eq) / 220
+        + (s.stats.mood < 40 ? 0.18 : 0)
+        + (s.stats.stress > 70 ? 0.10 : 0);
+  if (s.quirk.id === 'shy') r += 0.10;
+  if (s.quirk.id === 'stubborn') r += 0.03;
+  if (s.talent.id === 'social') r -= 0.12;
+  if (s.talent.id === 'lucky') r -= 0.03;
+  if (friend.archetype === 'trickster') r += 0.04;
+  return clamp(r, 0.05, 1.5);
+}
+
+function familyRisk() {
+  const s = state;
+  const fam = s.family;
+  let r = (100 - fam.harmony) / 100 * 0.70
+        + Math.max(0, fam.expectation - 62) / 100 * 0.90
+        + (100 - s.familyRel) / 100 * 0.25
+        + (s.stats.stress > 60 ? 0.15 : 0)
+        + (s.stats.mood < 40 ? 0.15 : 0);
+  if (s.quirk.id === 'sensitive') r += 0.06;
+  if (s.talent.id === 'lucky') r -= 0.04;
+  return clamp(r, 0.05, 1.5);
+}
+
+function placeRisk(place) {
+  const s = state;
+  let r = place.riskBase
+        + (100 - s.stats.body) / 100 * 0.25
+        + (s.stats.mood < 40 ? 0.15 : 0)
+        + (s.stats.stress > 70 ? 0.08 : 0);
+  if (place.fit.includes(s.personality.id)) r -= 0.08;
+  if (place.misfit.includes(s.personality.id)) r += 0.10;
+  if (s.talent.id === 'lucky') r -= 0.04;
+  return clamp(r, 0.05, 1.5);
+}
+
+function riskInfo(r) {
+  if (r < 0.45) return { label: '低', cls: 'risk-low', key: 'low' };
+  if (r < 0.8) return { label: '中', cls: 'risk-mid', key: 'mid' };
+  return { label: '高', cls: 'risk-high', key: 'high' };
+}
+
+function eventWeight(e, risk) {
+  const base = e.weight || 8;
+  const lucky = state.talent.id === 'lucky';
+  const v = e.valence || 0;
+  if (v < 0) return base * (0.08 + Math.pow(risk, 1.5) * 1.6) * (lucky ? 0.85 : 1);
+  if (v > 0) return base * (1.45 - risk * 0.5) * (lucky ? 1.15 : 1);
+  return base * (1.05 - risk * 0.18) * (lucky ? 1.04 : 1);
+}
+
+function safeWhen(e, s, ctx) {
+  if (!e.when) return true;
+  try { return !!e.when(s, ctx); } catch (err) { return false; }
+}
+
+function pickEvent(type, ctx) {
+  const s = state;
+  const c = ctx || {};
+  const candidates = EVENTS.filter(e => {
+    if (e.type !== type) return false;
+    if (e.minGrade != null && s.grade < e.minGrade) return false;
+    if (e.maxGrade != null && s.grade > e.maxGrade) return false;
+    if (type === 'place' && (!c.place || e.place !== c.place.id)) return false;
+    return safeWhen(e, s, c);
+  });
+  if (!candidates.length) return null;
+
+  const recent = new Set((s.recentEvents || []).slice(-8));
+  let pool = candidates.filter(e => !recent.has(e.id));
+  if (!pool.length) pool = candidates;
+
+  let risk = 0.5;
+  if (type === 'friend' && c.friend) risk = friendRisk(c.friend);
+  else if (type === 'family') risk = familyRisk();
+  else if (type === 'place' && c.place) risk = placeRisk(c.place);
+
+  const weights = pool.map(e => (type === 'study' ? (e.weight || 8) : eventWeight(e, risk)));
+  const chosen = weightedPick(pool, weights);
+  s.recentEvents.push(chosen.id);
+  if (s.recentEvents.length > 14) s.recentEvents.splice(0, s.recentEvents.length - 14);
+  return chosen;
+}
+
+/* ==========================================================================
+   属性结算
+   ========================================================================== */
+function studyMult() {
+  const s = state;
+  let m = 1;
+  if (s.talent.id === 'memory') m *= 1.2;
+  if (s.quirk.id === 'procrast') m *= 0.9;
+  if (s.quirk.id === 'playful') m *= 0.92;
+  m *= (s.family.studyBonus || 1);
+  if (s.stats.mood >= 70) m *= 1.08;
+  else if (s.stats.mood <= 30) m *= 0.8;
+  if (s.stats.stress >= 70) m *= 0.8;
+  else if (s.stats.stress <= 30) m *= 1.03;
+  return clamp(m, 0.55, 1.5);
+}
+
+/**
+ * 应用一次事件/反应的效果，返回【实际发生变化】的 diff 列表。
+ * opts: { sourceType, friend }
+ */
+function applyEffects(raw, opts) {
+  const s = state;
+  const o = opts || {};
+  const sourceType = o.sourceType || 'none';
+  const friend = o.friend || null;
+  const worked = Object.assign({}, raw);
+
+  // “坐不住”：每次学习事件额外 +1 压力
+  if (sourceType === 'study' && s.quirk.id === 'fidget') {
+    worked.stress = (worked.stress || 0) + 1;
+  }
+
+  const diffs = [];
+  let wantedKnowledge = 0;
+  let actualKnowledge = 0;
+
+  for (const key of EFFECT_ORDER) {
+    if (!(key in worked)) continue;
+    let val = Number(worked[key]) || 0;
+    if (val === 0) continue;
+
+    // ---- 修正值 ----
+    if (key === 'knowledge') {
+      if (val > 0 && sourceType === 'study') {
+        val = Math.max(1, Math.round(val * studyMult()));
+      } else if (val > 0 && sourceType !== 'study' && s.stats.mood <= 25) {
+        val = Math.max(1, Math.round(val * 0.8));
+      }
+      if (val > 0) wantedKnowledge += val;
+    } else if (key === 'mood') {
+      if (val < 0) {
+        let m = 1;
+        if (s.quirk.id === 'glass') m *= 1.3;
+        val = -Math.max(1, Math.round(-val * m));
+      } else {
+        let m = 1;
+        if (s.quirk.id === 'playful' && (sourceType === 'friend' || sourceType === 'place')) m *= 1.2;
+        // 心情越好，再多开心一点就越难
+        const moodFactor = clamp((100 - s.stats.mood) / 55, 0, 1) * 0.8 + 0.2;
+        val = Math.max(1, Math.round(val * m * moodFactor));
+      }
+    } else if (key === 'stress') {
+      if (val > 0) {
+        let m = 1;
+        if (s.talent.id === 'brave') m *= 0.75;
+        if (s.quirk.id === 'stubborn') m *= 0.9;
+        if (s.quirk.id === 'sensitive' && sourceType === 'family') m *= 1.3;
+        val = Math.max(1, Math.round(val * m));
+      }
+    } else if (key === 'friendRel') {
+      if (!friend) continue;
+      if (val > 0) {
+        let m = 1;
+        if (s.talent.id === 'social') m *= 1.25;
+        // 关系越亲近，再往上加就越难（也避免动辄满 100）
+        const relFactor = relationFactor(friend.relation);
+        val = Math.round(val * m * relFactor);
+        if (val <= 0) continue;
+      } else {
+        let m = 1;
+        if (s.quirk.id === 'stubborn') m *= 1.2;
+        val = -Math.max(1, Math.round(-val * m));
+      }
+    } else if (key === 'familyRel') {
+      if (val > 0) {
+        const relFactor = relationFactor(s.familyRel);
+        val = Math.round(val * relFactor);
+        if (val <= 0) continue;
+      }
+    } else if (STAT_KEYS.includes(key)) {
+      if (val > 0 && sourceType === 'place' && (key === 'body' || key === 'charm') && s.talent.id === 'sport') {
+        val = Math.ceil(val * 1.3);
+      }
+      if (val > 0) {
+        // 核心属性的软上限：越高越难再涨
+        const cur = s.stats[key];
+        if (cur >= 90) val = Math.random() < 0.10 ? 1 : 0;
+        else if (cur >= 80) val = Math.random() < 0.25 ? 1 : 0;
+        else if (cur >= 70) val = Math.random() < 0.50 ? 1 : 0;
+        else if (cur >= 60) val = Math.max(1, Math.round(val * 0.75));
+      }
+      if (val === 0) continue;
+    }
+
+    // ---- 写入并记录实际变化 ----
+    let applied = 0;
+    if (key === 'knowledge') {
+      const before = s.stats.knowledge;
+      s.stats.knowledge = clamp(before + val, 0, 100);
+      applied = s.stats.knowledge - before;
+      if (val > 0) actualKnowledge += applied;
+    } else if (key === 'intel' || key === 'body' || key === 'eq' || key === 'charm' || key === 'will') {
+      const before = s.stats[key];
+      s.stats[key] = clamp(before + val, 0, 100);
+      applied = s.stats[key] - before;
+    } else if (key === 'mood' || key === 'stress') {
+      const before = s.stats[key];
+      s.stats[key] = clamp(before + val, 0, 100);
+      applied = s.stats[key] - before;
+    } else if (key === 'familyRel') {
+      const before = s.familyRel;
+      s.familyRel = clamp(before + val, 0, 100);
+      applied = s.familyRel - before;
+    } else if (key === 'friendRel' && friend) {
+      const before = friend.relation;
+      friend.relation = clamp(before + val, 0, 100);
+      applied = friend.relation - before;
+    }
+
+    if (applied !== 0) diffs.push(makeDiff(key, applied));
+  }
+
+  // 学业已满 100 时，学习仍然要有增益：溢出部分转化为“融会贯通”，给期末加分（每学期最多 +8）
+  if (sourceType === 'study' && wantedKnowledge > actualKnowledge && (wantedKnowledge - actualKnowledge >= 3) && s.stats.knowledge >= 100) {
+    const beforeM = s.mastery || 0;
+    const afterM = clamp(beforeM + 1, 0, 8);
+    if (afterM > beforeM) {
+      s.mastery = afterM;
+      diffs.push(makeDiff('mastery', afterM - beforeM));
+    }
+  }
+
+  return diffs;
+}
+
+/* ==========================================================================
+   考试与家长反应
+   ========================================================================== */
+function ratingInfo(score) {
+  if (score >= 90) return { label: '优秀', key: 'excellent', ring: '#df6a4c' };
+  if (score >= 80) return { label: '良好', key: 'good', ring: '#4f7fa3' };
+  if (score >= 70) return { label: '中等', key: 'fair', ring: '#c28727' };
+  if (score >= 60) return { label: '及格', key: 'pass', ring: '#70655a' };
+  return { label: '待努力', key: 'poor', ring: '#9c9082' };
+}
+
+function examComment(score, s) {
+  let c;
+  if (score >= 92) c = '基础扎实，思维灵活，继续保持这份专注。';
+  else if (score >= 85) c = '学得扎实，要是再细心一点，还能更好。';
+  else if (score >= 78) c = '中上水平，课堂参与积极，潜力很大。';
+  else if (score >= 70) c = '中规中矩，基础知识还可以再牢一些。';
+  else if (score >= 60) c = '勉强过关，错题要记得及时订正。';
+  else c = '基础知识掌握得不够牢，上课要更专心一些。';
+  if (s.stats.stress >= 65) c += ' 最近看起来有些疲惫，注意劳逸结合。';
+  else if (s.stats.mood <= 32) c += ' 孩子最近心事有点重，家长多陪陪吧。';
+  return c;
+}
+
+function buildReaction(score, s) {
+  const fam = s.family;
+  const target = 56 + fam.expectation * 0.34;
+  const gap = score - target;
+  const p = fam.singleParent ? '妈妈' : '爸妈';
+  let type, effects, text;
+
+  if (gap >= 6) {
+    type = 'delight';
+    effects = { familyRel: 6, mood: 5, stress: -3 };
+    if (fam.remote) text = `视频电话那头，${p}笑得眼睛都眯起来了：“好样的！等我们回去，给你带新书包！”`;
+    else if (fam.singleParent) text = `妈妈下班回来看到成绩单，疲惫的脸上一下子有了光：“好孩子，今晚给你做好吃的。”`;
+    else if (fam.expectation >= 80) text = `爸妈反复看了两遍成绩单，难得没有提“下次要继续努力”，而是当场决定周末带你去吃顿好的。`;
+    else text = `爸妈比你还高兴，把成绩单看了又看，爸爸一拍大腿：“今晚加菜！”`;
+  } else if (gap >= -4) {
+    type = 'ok';
+    effects = { familyRel: 3, mood: 2, stress: -1 };
+    if (fam.remote) text = `视频电话里，${p}点点头：“还行，别骄傲，在家听爷爷奶奶的话。”`;
+    else if (fam.singleParent) text = `妈妈签完字，摸了摸你的头：“不错，继续保持，别让妈妈操心。”`;
+    else if (fam.expectation >= 78) text = `爸妈点了点头：“这次还行，但别松懈，下次争取更好。”`;
+    else text = `爸妈签完字，笑着摸了摸你的头：“不错，继续保持。”`;
+  } else if (gap >= -13) {
+    type = 'disappointed';
+    effects = { familyRel: -3, mood: -4, stress: 4 };
+    if (fam.remote) text = `视频电话里，${p}沉默了一会儿：“我们在外面辛苦，是希望你能争气一点。”`;
+    else if (fam.singleParent) text = `妈妈下班回来，看到分数叹了口气：“妈妈没空天天盯着你，你自己要多上心啊。”`;
+    else if (fam.expectation >= 78) text = `爸妈的眉头立刻皱了起来：“这个分数离我们的期望还差得远，心思都花到哪儿去了？”`;
+    else text = `爸妈叹了口气：“怎么才考这点分？是不是最近太贪玩了？”`;
+  } else {
+    type = 'strict';
+    effects = { familyRel: -5, mood: -6, stress: 6 };
+    if (fam.remote) text = `电话那头安静了很久，久到你以为信号断了。${p}的声音有点哑：“我们不在你身边，你就这样对自己？”`;
+    else if (fam.singleParent) text = `妈妈把成绩单看了很久，最后什么也没说，只是转身进了厨房。你宁愿她骂你两句。`;
+    else if (fam.expectation >= 78) text = `家里气压一下子低到冰点。爸妈把成绩单放在桌上，沉默了很久才开口：“你自己说，这个成绩对得起谁？”`;
+    else text = `爸妈看着成绩单，脸色越来越沉：“这个分数，你自己满意吗？”`;
+  }
+  return { type, text, effects, target: Math.round(target), gap: Math.round(gap) };
+}
+
+/* ==========================================================================
+   存档
+   ========================================================================== */
+function saveGame() {
+  try {
+    if (!state || !state.introDone || state.finished) return;
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 1, state }));
+  } catch (err) { /* 本地文件或隐私模式下可能不可用，忽略即可 */ }
+}
+
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || data.version !== 1 || !data.state) return null;
+    const s = data.state;
+    if (!s.introDone || s.finished || !s.stats || !Array.isArray(s.friends)) return null;
+    if (!s.family || !s.personality || !s.talent || !s.quirk) return null;
+    if (!(s.grade >= 1 && s.grade <= 6 && s.week >= 1 && s.week <= WEEKS_PER_GRADE)) return null;
+    return s;
+  } catch (err) { return null; }
+}
+
+function clearSave() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* ignore */ }
+}
+
+/* ==========================================================================
+   游戏流程
+   ========================================================================== */
+function startNewGame() {
+  clearModalState();
+  state = null;
+  pendingBirth = rollBirth();
+  rerollsLeft = 2;
+  closeModal();
+  showScreen('birth');
+  renderBirth();
+}
+
+function rerollBirth() {
+  if (rerollsLeft <= 0) return;
+  rerollsLeft -= 1;
+  pendingBirth = rollBirth();
+  renderBirth();
+}
+
+function backToStart() {
+  pendingBirth = null;
+  clearModalState();
+  closeModal();
+  showScreen('start');
+  refreshStart();
+}
+
+function acceptBirth() {
+  if (!pendingBirth) return;
+  state = createInitialState(pendingBirth);
+  pendingBirth = null;
+  closeModal();
+  showScreen('game');
+  renderGame();
+  openIntroModal();
+}
+
+function continueGame() {
+  const saved = loadSave();
+  if (!saved) {
+    refreshStart();
+    showToast('没有找到可以继续的存档');
+    return;
+  }
+  clearModalState();
+  state = saved;
+  pendingBirth = null;
+  closeModal();
+  showScreen('game');
+  renderGame();
+  showToast('欢迎回来，继续你的人生');
+}
+
+function clearModalState() {
+  pending = null;
+}
+
+function spendStamina(cost) {
+  state.stamina = Math.max(0, state.stamina - cost);
+}
+
+function doDirectAction(type) {
+  if (!state || pending) return;
+  const cost = ACTION_META[type].cost;
+  if (state.stamina < cost) {
+    showToast('体力不够啦，先结束本周休息一下');
+    return;
+  }
+  spendStamina(cost);
+  beginEvent(type, { cost });
+}
+
+function openFriendChooser() {
+  if (!state || pending) return;
+  if (state.stamina < ACTION_META.friend.cost) {
+    showToast('体力不够啦，先结束本周休息一下');
+    return;
+  }
+  pending = { kind: 'chooser-friend' };
+  setModal(renderFriendChooser(), { friend: true });
+}
+
+function openPlaceChooser() {
+  if (!state || pending) return;
+  if (state.stamina < 2) {
+    showToast('体力不够啦，先结束本周休息一下');
+    return;
+  }
+  pending = { kind: 'chooser-place' };
+  setModal(renderPlaceChooser(), { friend: true });
+}
+
+function pickFriend(friendId) {
+  if (!pending || pending.kind !== 'chooser-friend') return;
+  const friend = state.friends.find(f => f.id === friendId);
+  if (!friend) return;
+  const cost = ACTION_META.friend.cost;
+  if (state.stamina < cost) {
+    showToast('体力不够啦，先结束本周休息一下');
+    return;
+  }
+  spendStamina(cost);
+  beginEvent('friend', { friend, cost });
+}
+
+function pickPlace(placeId) {
+  if (!pending || pending.kind !== 'chooser-place') return;
+  const place = PLACES.find(p => p.id === placeId);
+  if (!place) return;
+  if (state.grade < place.minGrade) {
+    showToast(`${place.name}要到${GRADE_NAMES[place.minGrade]}才开放`);
+    return;
+  }
+  if (state.stamina < place.cost) {
+    showToast('体力不够去这里，先结束本周休息一下');
+    return;
+  }
+  spendStamina(place.cost);
+  beginEvent('place', { place, cost: place.cost });
+}
+
+function beginEvent(type, extra) {
+  const ctx = Object.assign({}, extra, { cost: extra.cost });
+  const event = pickEvent(type, ctx);
+  if (!event) {
+    state.stamina = clamp(state.stamina + extra.cost, 0, state.maxStamina);
+    showToast('这个行动暂时没有可用的事件');
+    pending = null;
+    closeModal();
+    renderGame();
+    return;
+  }
+  state.totals[type] = (state.totals[type] || 0) + 1;
+  pending = {
+    kind: 'event', event, ctx, phase: 'intro',
+    sourceType: type, cost: extra.cost, isIntro: false
+  };
+  renderEventModal();
+}
+
+function openIntroModal() {
+  pending = {
+    kind: 'event', event: INTRO_EVENT, ctx: {}, phase: 'intro',
+    sourceType: 'milestone', cost: 0, isIntro: true
+  };
+  renderEventModal();
+}
+
+/**
+ * 「看发挥」选项：成功率由属性决定（可看单项或两项平均），运气/大心脏天赋有加成。
+ * g: { stat, stat2, base, span, min, max }
+ */
+function gambleChance(g) {
+  const s = state;
+  if (!g) return 0.5;
+  let stat = 50;
+  const has1 = g.stat && s.stats[g.stat] != null;
+  const has2 = g.stat2 && s.stats[g.stat2] != null;
+  if (has1 && has2 && g.stat !== g.stat2) stat = (s.stats[g.stat] + s.stats[g.stat2]) / 2;
+  else if (has1) stat = s.stats[g.stat];
+  else if (has2) stat = s.stats[g.stat2];
+  let p = (g.base != null ? g.base : 0.5) + (stat - 50) * (g.span != null ? g.span : 0.012);
+  if (s.talent.id === 'lucky') p += 0.06;
+  if (s.talent.id === 'brave' && (g.stat === 'will' || g.stat2 === 'will')) p += 0.05;
+  return clamp(p, g.min != null ? g.min : 0.15, g.max != null ? g.max : 0.9);
+}
+
+function gambleStatLabel(g) {
+  if (!g) return '手气';
+  const keys = [g.stat, g.stat2].filter(k => k && EFFECT_META[k]);
+  if (!keys.length) return '手气';
+  return [...new Set(keys)].map(k => EFFECT_META[k].label).join('+');
+}
+
+function onChoose(idx) {
+  if (!pending || pending.kind !== 'event' || pending.phase !== 'intro') return;
+  const ev = pending.event;
+  if (!ev.choices || !ev.choices[idx]) return;
+  const ch = ev.choices[idx];
+  if (ch.gamble) {
+    const g = ch.gamble;
+    const chance = gambleChance(g);
+    const success = Math.random() < chance;
+    const branch = success ? g.success : g.fail;
+    pending.gamble = { success, chance, statName: gambleStatLabel(g) };
+    finalizeEvent(branch.effects, branch.result);
+    return;
+  }
+  finalizeEvent(ch.effects, ch.result);
+}
+
+function onReveal() {
+  if (!pending || pending.kind !== 'event' || pending.phase !== 'intro') return;
+  const ev = pending.event;
+  if (!ev.auto) return;
+  finalizeEvent(ev.effects, ev.result);
+}
+
+function finalizeEvent(effects, resultText) {
+  const diffs = applyEffects(effects, {
+    sourceType: pending.sourceType,
+    friend: pending.ctx.friend || null
+  });
+  pending.phase = 'outcome';
+  pending.resultText = resultText;
+  pending.diffs = diffs;
+
+  if (!pending.isIntro) {
+    const fullText = fmt(resultText, pending.ctx);
+    state.weekLog.push({
+      type: pending.sourceType,
+      eventId: pending.event.id,
+      icon: pending.event.icon,
+      title: pending.event.title,
+      summary: brief(fullText, 46),
+      diffs: diffs,
+      valence: pending.event.valence || 0
+    });
+  }
+  renderEventModal();
+}
+
+function onContinueEvent() {
+  if (!pending || pending.kind !== 'event' || pending.phase !== 'outcome') return;
+  const wasIntro = !!pending.isIntro;
+  pending = null;
+  closeModal();
+
+  if (wasIntro) {
+    state.introDone = true;
+    renderGame();
+    saveGame();
+    showToast('一年级开学啦，第一周开始 ⚡');
+  } else {
+    renderGame();
+    saveGame();
+    if (state.stamina < 2) {
+      showToast(state.week === WEEKS_PER_GRADE ? '本周体力用完了，结束本周迎接期末吧' : '体力用完了，结束本周休息一下');
+    } else if (state.stamina === 2) {
+      showToast('只剩 2 点体力啦，还可以找朋友、陪家人或逛逛小卖部');
+    }
+  }
+}
+
+function archiveWeek() {
+  if (!state.weekLog.length) return;
+  state.history.push({
+    grade: state.grade,
+    week: state.week,
+    entries: state.weekLog.slice()
+  });
+}
+
+function onEndWeek() {
+  if (!state || pending) return;
+  const s = state;
+
+  if (s.week < WEEKS_PER_GRADE) {
+    archiveWeek();
+    s.weeksPlayed = (s.weeksPlayed || 0) + 1;
+
+    // 周末恢复
+    s.stats.stress = clamp(s.stats.stress - 2, 0, 100);
+    let extra = '';
+    if (s.stats.stress >= 80) {
+      s.stats.mood = clamp(s.stats.mood - 2, 0, 100);
+      extra = '；压力太大，心情 -2';
+    } else if (s.stats.mood < 45) {
+      s.stats.mood = clamp(s.stats.mood + 2, 0, 100);
+      extra = '；好好休息，心情 +2';
+    }
+
+    s.week += 1;
+    s.weekLog = [];
+    s.stamina = s.maxStamina;
+    renderGame();
+    saveGame();
+    showToast(`第 ${s.week} 周开始 · 体力回满，压力 -2${extra}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+
+  // 第 10 周结束：期末考试
+  archiveWeek();
+  s.weeksPlayed = (s.weeksPlayed || 0) + 1;
+  startExam();
+}
+
+function startExam() {
+  const s = state;
+  const EXAM_BASE = 26;
+  const kPart = Math.round(Math.min(100, s.stats.knowledge) * 0.5);
+  const masteryPart = clamp(Math.round(s.mastery || 0), 0, 8);
+  const iPart = Math.round((s.stats.intel - 50) * 0.2);
+  const wPart = Math.round((s.stats.will - 50) * 0.12);
+  const mPart = Math.round((s.stats.mood - 50) * 0.06);
+  const stPart = -Math.round(Math.max(0, s.stats.stress - 55) * 0.14);
+  const tPart = s.talent.id === 'brave' ? 3 : 0;
+  const luckPart = randInt(-4, 4) + (s.talent.id === 'lucky' ? 1 : 0);
+  const raw = EXAM_BASE + masteryPart + kPart + iPart + wPart + mPart + stPart + tPart + luckPart;
+  const score = clamp(Math.round(raw), 0, 100);
+  const rating = ratingInfo(score);
+  const rank = Math.max(1, Math.min(CLASS_SIZE, Math.round(CLASS_SIZE + 1 - Math.pow(score / 100, 1.35) * (CLASS_SIZE - 1))));
+  const comment = examComment(score, s);
+  const reaction = buildReaction(score, s);
+
+  const reactionDiffs = applyEffects(reaction.effects, { sourceType: 'exam' });
+  const vacationDiffs = applyEffects({ mood: 5, stress: -8 }, { sourceType: 'vacation' });
+
+  const record = {
+    grade: s.grade,
+    score,
+    rating: rating.label,
+    ratingKey: rating.key,
+    rank,
+    comment,
+    reactionType: reaction.type,
+    reactionText: reaction.text
+  };
+  s.exams.push(record);
+  s.stats.knowledge = 0;
+  s.mastery = 0;
+
+  // 新学期的新朋友：二年级新同桌、四年级转学生
+  let newFriend = null;
+  let newFriendNote = '';
+  if (s.grade === 1) {
+    newFriend = makeFriend(s, '二年级新同桌');
+    s.friends.push(newFriend);
+    const a = archetypeOf(newFriend);
+    newFriendNote = `新学期，${newFriend.name}（${a.icon} ${a.name}）会成为你的新同桌。`;
+  } else if (s.grade === 3) {
+    newFriend = makeFriend(s, '四年级转学生');
+    s.friends.push(newFriend);
+    const a = archetypeOf(newFriend);
+    newFriendNote = `新学期，班里转来一位新同学 ${newFriend.name}（${a.icon} ${a.name}）。`;
+  }
+
+  pending = {
+    kind: 'exam',
+    record,
+    reaction,
+    reactionDiffs,
+    vacationDiffs,
+    breakdown: { base: EXAM_BASE, masteryPart, kPart, iPart, wPart, mPart, stPart, tPart, luckPart },
+    newFriend,
+    newFriendNote,
+    nextGrade: s.grade < 6 ? s.grade + 1 : null
+  };
+
+  renderExamModal();
+}
+
+function onExamContinue() {
+  if (!pending || pending.kind !== 'exam') return;
+  const ex = pending;
+  pending = null;
+  closeModal();
+
+  if (ex.record.grade === 6) {
+    finishGame();
+    return;
+  }
+
+  state.grade += 1;
+  state.week = 1;
+  state.stamina = state.maxStamina;
+  state.weekLog = [];
+  state.recentEvents = [];
+  state.stats.knowledge = 0;
+  state.mastery = 0;
+
+  renderGame();
+  showScreen('game');
+  saveGame();
+  showToast(`升入${GRADE_NAMES[state.grade]} · 新的一周开始啦 ⚡`);
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function finishGame() {
+  if (!state) return;
+  state.finished = true;
+  clearSave();
+  clearModalState();
+  closeModal();
+  renderEnd();
+  showScreen('end');
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function onNewLife() {
+  startNewGame();
+}
+
+function openTimeline() {
+  if (!state) return;
+  pending = { kind: 'timeline' };
+  setModal(renderTimelineModal(), { wide: true });
+}
+
+function openRestartConfirm() {
+  if (!state) return;
+  pending = { kind: 'confirm' };
+  setModal(renderRestartConfirm(), { narrow: true });
+}
+
+function onConfirmRestart() {
+  clearSave();
+  state = null;
+  pending = null;
+  closeModal();
+  startNewGame();
+}
+
+/* ==========================================================================
+   毕业画像
+   ========================================================================== */
+function buildGraduation(s) {
+  const scores = s.exams.map(e => e.score);
+  const avg = scores.length ? Math.round(mean(scores)) : 0;
+  const best = s.exams.reduce((a, e) => (!a || e.score > a.score ? e : a), null);
+  const avgRel = s.friends.length ? Math.round(mean(s.friends.map(f => f.relation))) : 0;
+  const topFriend = s.friends.slice().sort((a, b) => b.relation - a.relation)[0] || null;
+  const totals = s.totals || { study: 0, friend: 0, family: 0, place: 0 };
+  const core = s.stats;
+
+  let title = '闪闪发光的小学生';
+  if (avg >= 90 && core.intel >= 78) title = '文曲星下凡';
+  else if (STAT_KEYS.every(k => core[k] >= 70) && avg >= 82) title = '六边形小学生';
+  else if (avg >= 86 && core.intel >= 75) title = '小学霸';
+  else if (avgRel >= 68 && (totals.friend || 0) >= 20) title = '孩子王';
+  else if (s.familyRel >= 85) title = '家里的小太阳';
+  else if (core.body >= 80) title = '操场小霸王';
+  else if (core.charm >= 85) title = '人群里的发光体';
+  else if (s.stats.mood >= 70 && s.stats.stress <= 45) title = '快乐小狗';
+  else if (avg >= 82) title = '稳步前进的小学霸';
+
+  const tags = [];
+  const addTag = (icon, text) => { if (!tags.some(t => t.text === text)) tags.push({ icon, text }); };
+  if (avg >= 88) addTag('🏆', '学霸预备役');
+  else if (avg >= 76) addTag('📈', '稳步前进');
+  else if (avg >= 62) addTag('🌱', '潜力股');
+  else addTag('🐢', '大器晚成');
+
+  if (avgRel >= 68) addTag('🤝', '社交小达人');
+  else if (s.friends.length && s.friends.every(f => f.relation >= 55)) addTag('👭', '重情重义');
+  else if (s.friends.some(f => f.relation < 35)) addTag('🧩', '友情的必修课');
+  else addTag('🤝', '认真交朋友');
+
+  if (s.familyRel >= 80) addTag('🏠', '家里的小太阳');
+  else if (s.familyRel >= 62) addTag('🍲', '恋家的小孩');
+
+  if (core.body >= 75) addTag('🏃', '操场小霸王');
+  else if (core.body >= 62) addTag('🌿', '活力满满');
+
+  if (core.intel >= 75) addTag('🧠', '小诸葛');
+  else if (core.intel >= 62) addTag('📚', '爱动脑筋');
+
+  if (core.will >= 75) addTag('🧗', '坚持小达人');
+  if (core.charm >= 75) addTag('✨', '人群焦点');
+  if (s.stats.mood >= 68 && s.stats.stress <= 45) addTag('🌈', '心态超好');
+  if ((totals.study || 0) >= 30) addTag('📖', '课桌前的钉子户');
+  if ((totals.place || 0) >= 18) addTag('🗺️', '闲不住的探索家');
+  if ((totals.family || 0) >= 16) addTag('🍚', '顾家小能手');
+  if ((totals.friend || 0) >= 16) addTag('🎈', '聚会发起人');
+  if (s.exams.length >= 6 && s.exams[5].score > s.exams[0].score + 8) addTag('🚀', '越到后面越猛');
+
+  const topTotal = Math.max(totals.study || 0, totals.friend || 0, totals.family || 0, totals.place || 0);
+  let focusWord = '认真生活';
+  if (topTotal > 0) {
+    if (totals.study === topTotal) focusWord = '把最多的时间留给了课桌';
+    else if (totals.friend === topTotal) focusWord = '把最多的时间留给了朋友';
+    else if (totals.family === topTotal) focusWord = '把最多的时间留给了家人';
+    else focusWord = '把最多的时间留给了外面的世界';
+  }
+
+  const summary = `${s.name}的小学六年，从「${s.family.name}」出发，${focusWord}，最后长成了「${title}」。` +
+    (best ? ` 最亮的一刻，是${GRADE_NAMES[best.grade]}期末考试考出 ${best.score} 分的那天。` : '');
+
+  return { avg, best, avgRel, topFriend, totals, title, tags: tags.slice(0, 4), summary, focusWord };
+}
