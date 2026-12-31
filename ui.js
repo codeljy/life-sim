@@ -90,11 +90,18 @@ function renderChips(diffs, emptyText) {
   }).join('');
 }
 
-function coreStatRow(k, value) {
+/* 五维可能带一位小数（如 52.4），整数时不显示 .0 */
+function fmtStat(v) {
+  const n = Math.round((Number(v) || 0) * 10) / 10;
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+function coreStatRow(k, value, cap) {
   const m = STAT_META[k];
+  const limit = cap == null ? statCap(state ? state.grade : 1) : cap;
   return `<div class="stat-row" style="--c:${m.color};--csoft:${m.soft}">
-    <div class="stat-row-head"><span><i class="stat-ico">${m.icon}</i>${m.label}</span><b>${value}</b></div>
-    <div class="bar"><i style="width:${clamp(value, 0, 100)}%"></i></div>
+    <div class="stat-row-head"><span><i class="stat-ico">${m.icon}</i>${m.label}</span><b title="当前学段上限 ${limit}">${fmtStat(value)}<small class="cap-of">/${limit}</small></b></div>
+    <div class="bar stat-bar"><i style="width:${clamp(value, 0, 100)}%"></i><span class="cap-mark" style="left:${limit}%"></span></div>
   </div>`;
 }
 
@@ -139,7 +146,7 @@ function renderBirth() {
   const fam = b.family;
   const p = b.personality;
   const econDots = [1, 2, 3, 4, 5].map(i => `<i class="${i <= fam.economy ? 'on' : ''}"></i>`).join('');
-  const statRows = STAT_KEYS.map(k => coreStatRow(k, b.stats[k])).join('');
+  const statRows = STAT_KEYS.map(k => coreStatRow(k, b.stats[k], statCap(1))).join('');
   const maxStamina = 10 + (b.talent.id === 'energy' ? 1 : 0);
   const canReroll = rerollsLeft > 0;
   const rerollLabel = canReroll ? `🎲 再投一次（剩 ${rerollsLeft} 次）` : '缘分已定，不能反悔啦';
@@ -206,6 +213,7 @@ function renderBirth() {
           </div>
           <p class="personality-desc">${p.desc}</p>
           <div class="stat-list">${statRows}</div>
+          <p class="cap-hint">🌱 五维是 6 岁时的起点，小学阶段上限为 ${statCap(1)}。升入初中、高中、大学后上限逐级解锁（${STAGE_CAPS.slice(0, 4).join(' → ')} → ${STAGE_CAPS[4]}）。</p>
           <div class="self-state-row">
             <span>😊 初始心情 <b>${b.stats.mood}</b></span>
             <span>😮‍💨 初始压力 <b>${b.stats.stress}</b></span>
@@ -252,6 +260,13 @@ function weeklyTip() {
   }
   if (s.stats.stress >= 70) return '压力已经很高了，期末发挥会受影响。去公园、找朋友或回家吃顿饭，让自己松一口气吧。';
   if (s.stats.mood <= 30) return '心情有点低落，学习效率会打折。先做点让自己开心的事，再回来读书。';
+  const cap = statCap(s.grade);
+  const nearCap = STAT_KEYS.filter(k => s.stats[k] >= cap - 0.5);
+  if (nearCap.length) {
+    const stage = stageIndex(s.grade);
+    const nextCap = STAGE_CAPS[Math.min(stage + 1, STAGE_CAPS.length - 1)];
+    return `${nearCap.map(k => STAT_META[k].label).join('、')}已经摸到${STAGE_NAMES[stage]}阶段的上限（${cap}）了。再往上要等升入下一学段，解锁到 ${nextCap}。`;
+  }
   if (s.week >= 8) return '快到期末了，最近的学习事件更容易遇到“期末倒计时”和“被老师表扬”哦。';
   if (s.friends.some(f => f.relation < 35 || f.compat < 45)) return '有些朋友和你不太合拍，硬凑在一起容易闹别扭；也可以多陪陪合拍的人。';
   if (s.stats.knowledge >= 85) return '本学期学业已经很高了，可以留点体力给朋友、家人和户外——期末时的心态也很重要。';
@@ -303,7 +318,7 @@ function renderGame() {
   const p = s.personality;
   const tal = s.talent;
   const qui = s.quirk;
-  const coreRows = STAT_KEYS.map(k => coreStatRow(k, s.stats[k])).join('');
+  const coreRows = STAT_KEYS.map(k => coreStatRow(k, s.stats[k], statCap(s.grade))).join('');
   const friendsHtml = s.friends.map(friendMiniHtml).join('');
 
   const dots = Array.from({ length: WEEKS_PER_GRADE }, (_, i) => {
@@ -360,7 +375,7 @@ function renderGame() {
         </section>
 
         <section class="panel-block">
-          <div class="panel-title"><h3>成长数值</h3><span>我的属性</span></div>
+          <div class="panel-title"><h3>成长数值</h3><span>${STAGE_NAMES[stageIndex(s.grade)]}阶段上限 ${statCap(s.grade)}</span></div>
           <div class="stat-list">${coreRows}</div>
           <div class="divider"></div>
           <div class="stat-list">${knowledgeRow(s.stats.knowledge)}</div>
@@ -605,6 +620,9 @@ function renderExamModal() {
   const news = ex.newFriend
     ? `<div class="exam-news"><span>🎒</span><div>${ex.newFriendNote}和你性格的契合度是 ${ex.newFriend.compat}%（${compatWord(ex.newFriend.compat)}）。</div></div>`
     : '';
+  const capNote = isFinal
+    ? `<div class="cap-unlock-note">🌱 小学阶段五维上限 ${statCap(6)}。升入初中后解锁到 ${STAGE_CAPS[1]}，高中 ${STAGE_CAPS[2]}、大学 ${STAGE_CAPS[3]}，直到成年后的 ${STAGE_CAPS[4]}。</div>`
+    : '';
 
   setModal(`<div class="exam-paper">
     <h2 id="modal-title" class="sr-only">期末成绩单</h2>
@@ -639,6 +657,7 @@ function renderExamModal() {
       <div>假期里痛痛快快地玩了一场，状态恢复了不少。<div class="chips" style="margin-top:5px">${renderChips(ex.vacationDiffs, '状态已经很好了')}</div></div>
     </div>
     ${news}
+    ${capNote}
     <button class="btn btn-primary btn-lg btn-block" data-action="exam-continue" data-autofocus>${isFinal ? '参加小学毕业典礼' : '升入' + nextName} <span class="btn-arrow">→</span></button>
   </div>`);
 }
@@ -721,7 +740,7 @@ function renderEnd() {
 
   const coreRows = STAT_KEYS.map(k => {
     const m = STAT_META[k];
-    return `<div class="grad-core-row"><span>${m.icon} ${m.label}</span><div class="bar"><i style="width:${clamp(s.stats[k], 0, 100)}%;background:${m.color}"></i></div><b>${s.stats[k]}</b></div>`;
+    return `<div class="grad-core-row"><span>${m.icon} ${m.label}</span><div class="bar"><i style="width:${clamp(s.stats[k], 0, 100)}%;background:${m.color}"></i></div><b>${fmtStat(s.stats[k])}</b></div>`;
   }).join('');
 
   const friendRows = s.friends.map(f => {
@@ -786,7 +805,7 @@ function renderEnd() {
 
       <div class="grad-two-col">
         <div>
-          <div class="grad-section-title">核心成长 <small>截止六年级毕业</small></div>
+          <div class="grad-section-title">核心成长 <small>截止六年级毕业 · 小学上限 ${statCap(6)}</small></div>
           <div class="grad-core-list">${coreRows}</div>
           ${activityChips}
         </div>
@@ -812,7 +831,7 @@ function renderEnd() {
       </div>
     </article>
 
-    <p class="grad-note">人生模拟器 · 第一章「小学时代」完 · 感谢游玩这个 Demo<br>初中、职高 / 普高、大学、研究生、博士…… 我们下一章见。</p>
+    <p class="grad-note">人生模拟器 · 第一章「小学时代」完 · 感谢游玩这个 Demo<br>下一站初中：五维上限将解锁到 ${statCap(7)}（${STAGE_CAPS.slice(0, 4).join(' → ')} → ${STAGE_CAPS[4]}）<br>职高 / 普高、大学、研究生、博士…… 我们下一章见。</p>
   </div>`;
 
   document.getElementById('end-content').innerHTML = html;
@@ -879,5 +898,6 @@ window.__lifeSim = {
   rollBirth, createInitialState, pickEvent, studyMult, applyEffects,
   gambleChance, gambleStatLabel,
   friendRisk, familyRisk, placeRisk, riskInfo, eventWeight,
+  statCap, stageIndex, stageDecay, STAGE_CAPS, STAGE_DECAY,
   buildReaction, buildGraduation, saveGame, loadSave, clearSave
 };

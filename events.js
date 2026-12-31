@@ -125,7 +125,7 @@ const STUDY_EVENTS = [
   },
   {
     id: 'study_contest', type: 'study', title: '计算比赛', icon: '🏅', weight: 8, minGrade: 3, maxGrade: 6,
-    when: (s) => s.stats.knowledge >= 45 || s.stats.intel >= 55,
+    when: (s) => s.stats.knowledge >= 45 || s.stats.intel >= 50,
     desc: '数学老师把你叫到走廊上：“学校要办计算比赛，每个班选三个人，你想不想试试？”',
     choices: [
       { text: '报名！每天留下来加练半小时', hint: '学业↑↑ 智力↑ 毅力↑↑ 心情↓ 压力↑↑', effects: { knowledge: 8, intel: 1, will: 2, mood: -3, stress: 4 }, result: '你每天放学留下来刷题，草稿纸用掉了一沓。比赛那天你拿了三等奖，奖品是一支印着校徽的钢笔。' },

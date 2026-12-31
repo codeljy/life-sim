@@ -9,7 +9,7 @@
      新版本 SW 安装时会把全部资源重新预缓存一遍，并清掉旧缓存
    ========================================================================== */
 
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const CACHE_NAME = 'life-sim-' + CACHE_VERSION;
 const SCOPE = self.registration.scope;
 
