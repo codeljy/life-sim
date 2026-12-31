@@ -15,6 +15,11 @@ const WEEKS_PER_GRADE = 10;
 const CLASS_SIZE = 48;
 const SAVE_KEY = 'life-sim-demo-save-v1';
 
+/* 页面显示的版本号（开始页底栏 / 游戏页页脚 / 毕业页都会显示）。
+   发版规则：每次改动游戏文件，这里与 sw.js 的 CACHE_VERSION 一起递增，日期改成当天。 */
+const APP_VERSION = 'v6';
+const APP_BUILD = '2026-12-31';
+
 const NAMES = ['小满', '念念', '一诺', '安安', '小宇', '朵朵', '阿哲', '果果', '可可', '小北', '糖糖', '阳阳', '米粒', '团子', '阿禾', '小野', '乐乐', '辰辰', '桃子', '小鹿', '阿饼', '啾啾', '木木', '星星'];
 const AVATARS = ['🐣', '🐰', '🐻', '🐯', '🦊', '🐼', '🐨', '🐸', '🐹', '🐧', '🦁', '🐮'];
 const AVATAR_COLORS = ['#fbe9c9', '#f8e3dc', '#e2eef5', '#e4f0e2', '#efe6f2', '#f9ecd9'];

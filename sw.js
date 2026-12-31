@@ -6,10 +6,11 @@
    - 页面导航：网络优先，断网 / 超时回退到缓存的 index.html
    - 其余同源资源：先用缓存秒开，同时后台更新（stale-while-revalidate）
    - 发版规则：每次更新游戏文件后，把下面的 CACHE_VERSION 递增（v1 → v2 …），
+     同时把 data.js 的 APP_VERSION / APP_BUILD 改成同号与当天日期（页面会显示出来），
      新版本 SW 安装时会把全部资源重新预缓存一遍，并清掉旧缓存
    ========================================================================== */
 
-const CACHE_VERSION = 'v5';
+const CACHE_VERSION = 'v6';
 const CACHE_NAME = 'life-sim-' + CACHE_VERSION;
 const SCOPE = self.registration.scope;
 

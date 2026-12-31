@@ -19,6 +19,49 @@
   const installBtn = document.getElementById('btn-install');
   const installText = installBtn ? installBtn.querySelector('.install-label') : null;
 
+  /* ---------------- 页面版本显示 ----------------
+   * 版本号定义在 data.js（APP_VERSION / APP_BUILD），与 sw.js 的 CACHE_VERSION 同步递增。
+   * 页面所有 [data-app-version] 元素都显示当前版本；新版本 SW 接管后，版本号会变成
+   * 可点击的「🔄 新版本已就绪 · 点此刷新」，一眼就能看出是不是最新版。
+   */
+  function versionLabel() {
+    if (typeof APP_VERSION === 'undefined') return '';
+    return (typeof APP_BUILD !== 'undefined' && APP_BUILD) ? `${APP_VERSION} · ${APP_BUILD}` : APP_VERSION;
+  }
+  function paintVersion() {
+    const txt = versionLabel();
+    if (!txt) return;
+    document.querySelectorAll('[data-app-version]').forEach((el) => {
+      if (el.dataset.updateReady) return;
+      el.textContent = `版本 ${txt}`;
+    });
+  }
+  paintVersion();
+
+  let updateReady = false;
+  function markUpdateReady() {
+    updateReady = true;
+    window.__updateReady = true;
+    document.querySelectorAll('[data-app-version]').forEach((el) => {
+      if (el.dataset.updateReady) return;
+      el.dataset.updateReady = '1';
+      el.classList.add('has-update');
+      el.textContent = '🔄 新版本已就绪 · 点此刷新';
+      el.title = '页面还停在上一版，点这里刷新到新版本';
+      el.setAttribute('role', 'button');
+      el.tabIndex = 0;
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const el = e.target && e.target.closest ? e.target.closest('[data-app-version].has-update') : null;
+    if (el) location.reload();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = e.target && e.target.closest ? e.target.closest('[data-app-version].has-update') : null;
+    if (el) { e.preventDefault(); location.reload(); }
+  });
+
   let deferredPrompt = null;
 
   function syncStandaloneClass() {
@@ -105,7 +148,13 @@
       /* 已有页面被新版本 SW 接管：提示刷新（不自动刷新，避免打断正在进行的回合） */
       if (!hadController || notified) return;
       notified = true;
-      toast('✨ 新版本已就绪 · 刷新页面后使用');
+      markUpdateReady();
+      toast('✨ 新版本已就绪 · 点页面上的版本号，或刷新页面后使用');
+      /* 游戏页 / 毕业页会重新渲染版本号，渲染后自动再标回“可点击刷新” */
+      if (typeof MutationObserver === 'function') {
+        new MutationObserver(() => { if (updateReady) markUpdateReady(); })
+          .observe(document.body, { childList: true, subtree: true });
+      }
     });
 
     window.addEventListener('load', () => {
@@ -122,6 +171,8 @@
 
   /* 调试 / 自动化测试接口 */
   window.__pwa = {
+    get version() { return versionLabel(); },
+    get updateReady() { return updateReady; },
     get installVisible() { return !!(installBtn && !installBtn.hidden); },
     get promptReady() { return !!deferredPrompt; },
     get standalone() { return isStandalone(); },

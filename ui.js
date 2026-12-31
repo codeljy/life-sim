@@ -471,6 +471,10 @@ function renderGame() {
         <div class="tip-strip"><span>💡</span><div>${weeklyTip()}</div></div>
       </main>
     </div>
+    <footer class="game-foot">
+      <span>人生模拟器 · 第一章 小学时代</span>
+      <span class="app-version" data-app-version title="当前页面版本 · 刷新后数字变了就说明更新了">版本 ${APP_VERSION} · ${APP_BUILD}</span>
+    </footer>
   </div>`;
 
   document.getElementById('game-content').innerHTML = html;
@@ -864,6 +868,7 @@ function renderEnd() {
     </article>
 
     <p class="grad-note">人生模拟器 · 第一章「小学时代」完 · 感谢游玩这个 Demo<br>下一站初中：阶段解锁到 ${STAGE_CAPS[1]}（${STAGE_CAPS.slice(0, 4).join(' → ')} → ${STAGE_CAPS[4]}，满格 ${MAX_STAT}）——但天赋型属性最终只能长到各自的天赋上限<br>工作后还会开启第六项「晶体智力」：中年仍在增长，晚年才回落；流体智力约 20 岁出头见顶。职高 / 普高、大学、研究生、博士…… 我们下一章见。</p>
+    <p class="app-version grad-version" data-app-version title="当前页面版本 · 刷新后数字变了就说明更新了">版本 ${APP_VERSION} · ${APP_BUILD}</p>
   </div>`;
 
   document.getElementById('end-content').innerHTML = html;
