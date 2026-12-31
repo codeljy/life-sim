@@ -90,19 +90,41 @@ function renderChips(diffs, emptyText) {
   }).join('');
 }
 
-/* 五维可能带一位小数（如 52.4），整数时不显示 .0 */
+/* 属性永远是整数（提升只会是 +1 / +2），这里不再处理小数 */
 function fmtStat(v) {
-  const n = Math.round((Number(v) || 0) * 10) / 10;
-  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+  return String(Math.round(Number(v) || 0));
 }
 
-function coreStatRow(k, value, cap) {
+/**
+ * 单条属性：当前值 / 本学段上限（每个属性的上限不同）
+ * 天赋型（智力/体质/魅力）= min(天赋最终上限, 阶段解锁)；情商/毅力 = 阶段解锁（人人相同）
+ */
+function coreStatRow(k, value, cap, finalCap) {
   const m = STAT_META[k];
-  const limit = cap == null ? statCap(state ? state.grade : 1) : cap;
-  // 进度条按 0–MAX_STAT（200）的真实刻度画，短一点是正常的：这是在“一辈子能长多高”的尺子上看位置
-  return `<div class="stat-row" style="--c:${m.color};--csoft:${m.soft}">
-    <div class="stat-row-head"><span><i class="stat-ico">${m.icon}</i>${m.label}</span><b title="当前 ${fmtStat(value)} · 本学段上限 ${limit} · 上限会随学段解锁">${fmtStat(value)}<small class="cap-of">/${limit}</small></b></div>
+  const grade = state ? state.grade : 1;
+  const limit = cap == null ? statCap(k, grade) : cap;
+  const unlock = STAGE_CAPS[Math.min(stageIndex(grade), STAGE_CAPS.length - 1)];
+  const fc = finalCap == null && state && state.finalCaps ? state.finalCaps[k] : finalCap;
+  const isTalent = TALENT_STATS.includes(k);
+  const capped = isTalent && fc != null && fc < unlock; // 天赋上限先到顶了，升学也不会再涨
+  const talentNote = isTalent
+    ? (fc != null ? ` · 天赋最终上限 ${fc}（${talentRank(fc)}）` : '')
+    : ' · 每阶段上限人人相同，起跑线看家庭与性格';
+  const tip = `${m.label}：当前 ${fmtStat(value)} · 本学段上限 ${limit}${talentNote}${capped ? ' · 已到天赋上限' : ''}。${m.note || ''}`;
+  // 进度条按 0–MAX_STAT（200）的真实刻度画；上限刻度随学段解锁往右跳
+  return `<div class="stat-row${capped ? ' talent-capped' : ''}" style="--c:${m.color};--csoft:${m.soft}">
+    <div class="stat-row-head"><span><i class="stat-ico">${m.icon}</i>${m.label}${capped ? '<small class="talent-tag">天赋上限</small>' : ''}</span><b title="${tip}">${fmtStat(value)}<small class="cap-of">/${limit}</small></b></div>
     <div class="bar stat-bar"><i style="width:${clamp(value / MAX_STAT * 100, 0, 100)}%"></i><span class="cap-mark" style="left:${clamp(limit / MAX_STAT * 100, 0, 100)}%" title="本学段上限 ${limit}"></span></div>
+  </div>`;
+}
+
+/* 尚未解锁的属性（晶体智力：工作后开启） */
+function lockedStatRow(k) {
+  const m = STAT_META[k];
+  const at = STAGE_NAMES[CRYSTAL_UNLOCK_STAGE] || '工作';
+  return `<div class="stat-row locked" style="--c:${m.color};--csoft:${m.soft}" title="${m.note || ''}">
+    <div class="stat-row-head"><span><i class="stat-ico">${m.icon}</i>${m.label}</span><small class="lock-tag">🔒 ${at}后解锁</small></div>
+    <div class="bar stat-bar"><i style="width:0%"></i></div>
   </div>`;
 }
 
@@ -147,7 +169,8 @@ function renderBirth() {
   const fam = b.family;
   const p = b.personality;
   const econDots = [1, 2, 3, 4, 5].map(i => `<i class="${i <= fam.economy ? 'on' : ''}"></i>`).join('');
-  const statRows = STAT_KEYS.map(k => coreStatRow(k, b.stats[k], statCap(1))).join('');
+  const statRows = CORE_KEYS.map(k => coreStatRow(k, b.stats[k], statCapFor(b.finalCaps, k, 1), b.finalCaps[k])).join('') + lockedStatRow('crystal');
+  const talentCaps = TALENT_STATS.map(k => `${STAT_META[k].label} ${b.finalCaps[k]}（${talentRank(b.finalCaps[k])}）`).join(' · ');
   const maxStamina = 10 + (b.talent.id === 'energy' ? 1 : 0);
   const canReroll = rerollsLeft > 0;
   const rerollLabel = canReroll ? `🎲 再投一次（剩 ${rerollsLeft} 次）` : '缘分已定，不能反悔啦';
@@ -214,7 +237,8 @@ function renderBirth() {
           </div>
           <p class="personality-desc">${p.desc}</p>
           <div class="stat-list">${statRows}</div>
-          <p class="cap-hint">🌱 五维是 6 岁时的起点，小学阶段上限为 ${statCap(1)}。升入初中、高中、大学后上限逐级解锁（${STAGE_CAPS.slice(0, 4).join(' → ')} → ${STAGE_CAPS[4]}），整条尺子到 ${MAX_STAT}。100 是很优秀的成年人，多数人一辈子总有几项到不了；中年以后有些属性还会随年龄回落。</p>
+          <p class="cap-hint">🌱 每条属性的上限不一样：智力 / 体质 / 魅力 的最终上限出生就定下了（上限越高，天赋越好），小学先解锁到 ${STAGE_CAPS[0]} 与天赋上限中较低的那个；情商 / 毅力没有天赋之说，每阶段上限人人相同，起跑线看家庭和性格。升入初中、高中、大学后上限逐级解锁（${STAGE_CAPS.slice(0, 4).join(' → ')} → ${STAGE_CAPS[4]}）；整条尺子到 ${MAX_STAT}，100 已是很优秀的成年人。</p>
+          <p class="talent-cap-line">🧬 天赋最终上限：${talentCaps}<br><small>体质、魅力不保持运动 / 社交会回落（有兜底值）；智力约 20 岁出头见顶后缓慢回落；晶体智力 💎 工作后解锁，中年仍在增长。</small></p>
           <div class="self-state-row">
             <span>😊 初始心情 <b>${Math.round(b.stats.mood)}</b></span>
             <span>😮‍💨 初始压力 <b>${Math.round(b.stats.stress)}</b></span>
@@ -261,12 +285,17 @@ function weeklyTip() {
   }
   if (s.stats.stress >= 70) return '压力已经很高了，期末发挥会受影响。去公园、找朋友或回家吃顿饭，让自己松一口气吧。';
   if (s.stats.mood <= 30) return '心情有点低落，学习效率会打折。先做点让自己开心的事，再回来读书。';
-  const cap = statCap(s.grade);
-  const nearCap = STAT_KEYS.filter(k => s.stats[k] >= cap - 0.5);
+  if (s.stats.body < 42) return '体质已经偏低了：学习效率打折，连着硬学还容易生病。去公园跑跑、去球场打打球吧（一年运动太少，体质还会继续掉）。';
+  const nearCap = CORE_KEYS.filter(k => s.stats[k] >= statCap(k, s.grade));
   if (nearCap.length) {
     const stage = stageIndex(s.grade);
-    const nextCap = STAGE_CAPS[Math.min(stage + 1, STAGE_CAPS.length - 1)];
-    return `${nearCap.map(k => STAT_META[k].label).join('、')}已经摸到${STAGE_NAMES[stage]}阶段的上限（${cap}）了。再往上要等升入下一学段，解锁到 ${nextCap}。`;
+    const nextUnlock = STAGE_CAPS[Math.min(stage + 1, STAGE_CAPS.length - 1)];
+    const detail = nearCap.map(k => {
+      const fc = s.finalCaps ? s.finalCaps[k] : null;
+      if (TALENT_STATS.includes(k) && fc != null && fc <= statCap(k, s.grade)) return `${STAT_META[k].label}（天赋上限 ${fc}，到顶了）`;
+      return STAT_META[k].label;
+    }).join('、');
+    return `${detail}已经摸到${STAGE_NAMES[stage]}阶段的上限了。再往上要等升入下一学段，解锁到 ${nextUnlock}。`;
   }
   if (s.week >= 8) return '快到期末了，最近的学习事件更容易遇到“期末倒计时”和“被老师表扬”哦。';
   if (s.friends.some(f => f.relation < 35 || f.compat < 45)) return '有些朋友和你不太合拍，硬凑在一起容易闹别扭；也可以多陪陪合拍的人。';
@@ -319,7 +348,8 @@ function renderGame() {
   const p = s.personality;
   const tal = s.talent;
   const qui = s.quirk;
-  const coreRows = STAT_KEYS.map(k => coreStatRow(k, s.stats[k], statCap(s.grade))).join('');
+  const coreRows = CORE_KEYS.map(k => coreStatRow(k, s.stats[k])).join('')
+    + (statCap('crystal', s.grade) > 0 ? coreStatRow('crystal', s.stats.crystal) : lockedStatRow('crystal'));
   const friendsHtml = s.friends.map(friendMiniHtml).join('');
 
   const dots = Array.from({ length: WEEKS_PER_GRADE }, (_, i) => {
@@ -334,7 +364,7 @@ function renderGame() {
   const pips = Array.from({ length: s.maxStamina }, (_, i) => `<i class="pip ${i < s.stamina ? 'on' : ''}"></i>`).join('');
 
   const actions = [
-    { action: 'act-study', cls: 'action-study', icon: '📚', costLabel: '⚡ 3 体力', minCost: 3, title: '学习', desc: '认真听讲、写作业、被老师点名……学习总有收获，只是性价比不同。', gain: '学业↑ 智力↑ 毅力↑', cta: '去学习 →' },
+    { action: 'act-study', cls: 'action-study', icon: '📚', costLabel: '⚡ 3 体力', minCost: 3, title: '学习', desc: '认真听讲、写作业、被老师点名……学习总有收获，只是性价比不同；体质差时效率打折，连着硬学还容易生病。', gain: '学业↑ 智力↑ 毅力↑', cta: '去学习 →' },
     { action: 'act-friend', cls: 'action-friend', icon: '🤝', costLabel: '⚡ 2 体力', minCost: 2, title: '朋友', desc: '找小伙伴玩。合拍的人越玩越亲，不合拍的人也可能闹别扭。', gain: '朋友好感 ↔ 心情 ↔', cta: '找朋友 →' },
     { action: 'act-family', cls: 'action-family', icon: '🏠', costLabel: '⚡ 2 体力', minCost: 2, title: '家人', desc: '回家吃饭、聊天、被关心，也可能被比较。', gain: '家人亲密 ↔ 心情 ↔', cta: '回家看看 →' },
     { action: 'act-place', cls: 'action-place', icon: '🗺️', costLabel: '⚡ 2 起', minCost: 2, title: '场所', desc: '公园、球场、图书馆、小卖部、游戏厅……不同的地方，不同的奇遇。', gain: '体质 / 智力 / 心情', cta: '出门逛逛 →' }
@@ -376,7 +406,7 @@ function renderGame() {
         </section>
 
         <section class="panel-block">
-          <div class="panel-title"><h3>成长数值</h3><span>${STAGE_NAMES[stageIndex(s.grade)]}阶段上限 ${statCap(s.grade)}</span></div>
+          <div class="panel-title"><h3>成长数值</h3><span>${STAGE_NAMES[stageIndex(s.grade)]}阶段 · 上限看天赋</span></div>
           <div class="stat-list">${coreRows}</div>
           <div class="divider"></div>
           <div class="stat-list">${knowledgeRow(s.stats.knowledge)}</div>
@@ -622,7 +652,7 @@ function renderExamModal() {
     ? `<div class="exam-news"><span>🎒</span><div>${ex.newFriendNote}和你性格的契合度是 ${ex.newFriend.compat}%（${compatWord(ex.newFriend.compat)}）。</div></div>`
     : '';
   const capNote = isFinal
-    ? `<div class="cap-unlock-note">🌱 小学阶段五维上限 ${statCap(6)}。升入初中后解锁到 ${STAGE_CAPS[1]}，高中 ${STAGE_CAPS[2]}、大学 ${STAGE_CAPS[3]}，工作后 ${STAGE_CAPS[4]}。尺子一共长 ${MAX_STAT}——100 已是很优秀的成年人，大多数人总有几项一辈子到不了；中年以后体质、魅力、脑力等还会慢慢回落。</div>`
+    ? `<div class="cap-unlock-note">🌱 小学阶段上限：情商 / 毅力 ${STAGE_CAPS[0]}；智力 / 体质 / 魅力 取「天赋最终上限」与 ${STAGE_CAPS[0]} 中较低的那个。升入初中解锁到 ${STAGE_CAPS[1]}，高中 ${STAGE_CAPS[2]}、大学 ${STAGE_CAPS[3]}，工作后 ${STAGE_CAPS[4]} 并开启晶体智力 💎。尺子一共长 ${MAX_STAT}——100 已是很优秀的成年人；保持运动、多出门，体质和魅力才不会悄悄回落。</div>`
     : '';
 
   setModal(`<div class="exam-paper">
@@ -739,9 +769,10 @@ function renderEnd() {
   const g = buildGraduation(s);
   const best = g.best;
 
-  const coreRows = STAT_KEYS.map(k => {
+  const coreRows = CORE_KEYS.map(k => {
     const m = STAT_META[k];
-    return `<div class="grad-core-row"><span>${m.icon} ${m.label}</span><div class="bar"><i style="width:${clamp(s.stats[k] / MAX_STAT * 100, 0, 100)}%;background:${m.color}"></i></div><b>${fmtStat(s.stats[k])}</b></div>`;
+    const fc = s.finalCaps ? s.finalCaps[k] : FINAL_CAP_DYNAMIC;
+    return `<div class="grad-core-row"><span>${m.icon} ${m.label}</span><div class="bar"><i style="width:${clamp(s.stats[k] / MAX_STAT * 100, 0, 100)}%;background:${m.color}"></i></div><b title="天赋最终上限 ${fc}">${fmtStat(s.stats[k])}<small class="cap-of">/${fc}</small></b></div>`;
   }).join('');
 
   const friendRows = s.friends.map(f => {
@@ -806,7 +837,7 @@ function renderEnd() {
 
       <div class="grad-two-col">
         <div>
-          <div class="grad-section-title">核心成长 <small>截止六年级毕业 · 小学上限 ${statCap(6)}</small></div>
+          <div class="grad-section-title">核心成长 <small>截止六年级毕业 · 数值 / 天赋最终上限</small></div>
           <div class="grad-core-list">${coreRows}</div>
           ${activityChips}
         </div>
@@ -832,7 +863,7 @@ function renderEnd() {
       </div>
     </article>
 
-    <p class="grad-note">人生模拟器 · 第一章「小学时代」完 · 感谢游玩这个 Demo<br>下一站初中：五维上限将解锁到 ${statCap(7)}（${STAGE_CAPS.slice(0, 4).join(' → ')} → ${STAGE_CAPS[4]}，满格 ${MAX_STAT}）<br>成年后有些属性还会随年龄慢慢回落——巅峰要趁早。职高 / 普高、大学、研究生、博士…… 我们下一章见。</p>
+    <p class="grad-note">人生模拟器 · 第一章「小学时代」完 · 感谢游玩这个 Demo<br>下一站初中：阶段解锁到 ${STAGE_CAPS[1]}（${STAGE_CAPS.slice(0, 4).join(' → ')} → ${STAGE_CAPS[4]}，满格 ${MAX_STAT}）——但天赋型属性最终只能长到各自的天赋上限<br>工作后还会开启第六项「晶体智力」：中年仍在增长，晚年才回落；流体智力约 20 岁出头见顶。职高 / 普高、大学、研究生、博士…… 我们下一章见。</p>
   </div>`;
 
   document.getElementById('end-content').innerHTML = html;
@@ -899,7 +930,8 @@ window.__lifeSim = {
   rollBirth, createInitialState, pickEvent, studyMult, applyEffects,
   gambleChance, gambleStatLabel,
   friendRisk, familyRisk, placeRisk, riskInfo, eventWeight,
-  statCap, stageIndex, stageDecay, STAGE_CAPS, STAGE_DECAY, MAX_STAT, STAT_BASE, AGE_START,
-  AGING_RULES, applyAging, examParts,
+  statCap, statCapFor, stageUnlock, stageIndex, stageDecay, STAGE_CAPS, STAGE_DECAY, MAX_STAT, STAT_BASE, AGE_START,
+  AGING_RULES, applyAging, applyNeglect, rollStatGain, talentRank, NEGLECT, FLOOR_STAT,
+  CORE_KEYS, STAT_KEYS, TALENT_STATS, CRYSTAL_UNLOCK_STAGE, FINAL_CAP_DYNAMIC, examParts,
   buildReaction, buildGraduation, saveGame, loadSave, clearSave
 };

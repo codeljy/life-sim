@@ -4,14 +4,23 @@
 
 'use strict';
 
-const STAT_KEYS = ['intel', 'body', 'eq', 'charm', 'will'];
+// 五维（面板常驻） + 晶体智力（工作后才解锁的第六项）
+const CORE_KEYS = ['intel', 'body', 'eq', 'charm', 'will'];
+const STAT_KEYS = ['intel', 'body', 'eq', 'charm', 'will', 'crystal'];
 
 const STAT_META = {
-  intel: { key: 'intel', label: '智力', icon: '🧠', color: '#4f7fa3', soft: '#e3eff6' },
-  body:  { key: 'body',  label: '体质', icon: '💪', color: '#5c886c', soft: '#e3efe2' },
-  eq:    { key: 'eq',    label: '情商', icon: '🫶', color: '#d97958', soft: '#fbe7df' },
-  charm: { key: 'charm', label: '魅力', icon: '✨', color: '#c28727', soft: '#f9ecd0' },
-  will:  { key: 'will',  label: '毅力', icon: '🧗', color: '#7a5a7d', soft: '#efe6f0' }
+  intel:   { key: 'intel',   label: '智力', icon: '🧠', color: '#4f7fa3', soft: '#e3eff6',
+             note: '流体智力：处理新问题、推理和记忆的速度。儿童期长得最快，青春期后放缓，20 岁出头见顶，之后缓慢回落。' },
+  body:    { key: 'body',    label: '体质', icon: '💪', color: '#5c886c', soft: '#e3efe2',
+             note: '天赋固定最终上限。常运动才保得住：一年运动太少会回落（有兜底值）；体质差时学习效率打折，硬学还容易生病。' },
+  eq:      { key: 'eq',      label: '情商', icon: '🫶', color: '#d97958', soft: '#fbe7df',
+             note: '动态值，没有天赋上限：每个阶段的上限人人一样，起跑线看家庭与性格。像晶体智力一样，很晚才回落。' },
+  charm:   { key: 'charm',   label: '魅力', icon: '✨', color: '#c28727', soft: '#f9ecd0',
+             note: '天赋固定最终上限。越活跃、越被看见越能保持；长期不社交会回落（有兜底值）。' },
+  will:    { key: 'will',    label: '毅力', icon: '🧗', color: '#7a5a7d', soft: '#efe6f0',
+             note: '动态值，没有天赋上限：每个阶段的上限人人一样，起跑线看家庭与性格。' },
+  crystal: { key: 'crystal', label: '晶体智力', icon: '💎', color: '#b08a3e', soft: '#f6efd9', locked: true,
+             note: '词汇、常识、经验与专业积累。工作后解锁，中年还在增长，晚年才慢慢回落。' }
 };
 
 const EFFECT_META = {
@@ -21,6 +30,7 @@ const EFFECT_META = {
   eq:        { label: '情商', icon: '🫶' },
   charm:     { label: '魅力', icon: '✨' },
   will:      { label: '毅力', icon: '🧗' },
+  crystal:   { label: '晶体智力', icon: '💎' },
   mood:      { label: '心情', icon: '😊' },
   stress:    { label: '压力', icon: '😮‍💨' },
   familyRel: { label: '家人亲密', icon: '🏠' },
@@ -28,37 +38,55 @@ const EFFECT_META = {
   mastery:   { label: '融会贯通', icon: '🎯' }
 };
 
-const EFFECT_ORDER = ['knowledge', 'intel', 'body', 'eq', 'charm', 'will', 'mood', 'stress', 'familyRel', 'friendRel'];
+const EFFECT_ORDER = ['knowledge', 'intel', 'body', 'eq', 'charm', 'will', 'crystal', 'mood', 'stress', 'familyRel', 'friendRel'];
 
-/* ---------- 成长阶梯：五维按学段解锁上限，成年后还会随年龄回落 ----------
- * 标度是 0–200 的“能力尺”，不是 0–100 的考试分：
- *   60–80  普通人、普通孩子
- *   100    优秀的成年人（需要长期投入才到得了）
- *   140+   行业里拔尖的水平
- *   180–200 天赋与苦功都到顶，极少有人能企及
- * 所以 100 不是天花板，大多数人一辈子也会有那么一两项到不了 100。
- * 每个学段只解锁一部分上限，升入下一学段才继续长；越往后单次成长越小。
- * 人到中年以后，有些属性见顶回落（AGING_RULES），不舍得练就会悄悄掉。
+/* ---------- 成长规则：属性按“天赋 / 动态”分两类，上限各不相同 ----------
+ * 标度是 0–200 的能力尺（60–80 普通人，100 很优秀的成年人，140+ 拔尖，180–200 极少有人企及）。
+ *   · 天赋型（智力 / 体质 / 魅力）：出生时就固定“最终上限”，抽到多少就是多少——
+ *     上限越高 = 这方面天赋越好；再被阶段解锁表卡住，升入下一学段才继续往天赋上限长。
+ *   · 动态型（情商 / 毅力 / 晶体智力）：没有天赋之说，每个阶段的上限人人相同，
+ *     只是起跑线不同（家庭、性格给的初始值不一样）。
+ *   · 晶体智力：工作阶段才解锁（小学到大学阶段不显示成长）。
+ * 属性提升一律是整数（+1 / +2），期望收益由 学段成长系数 × 离上限远近 决定。
  */
 const MAX_STAT = 200;
 const STAGE_NAMES = ['小学', '初中', '高中', '大学', '工作', '中年', '晚年'];
-const STAGE_CAPS = [85, 105, 125, 145, 160, 175, 185];     // 各学段的属性上限（小学 → 晚年）
+const STAGE_CAPS = [85, 105, 125, 145, 160, 175, 185];       // 阶段解锁表（每个学段能长到的最高值，也是动态型属性的上限）
 const STAGE_DECAY = [0.3, 0.26, 0.2, 0.15, 0.11, 0.07, 0.04]; // 各学段的成长系数（小学 → 晚年）
 const SOFT_ZONE = 12;                            // 距离上限这么多点以内时，成长开始变慢
 const STAT_BASE = 50;                            // 「看发挥」与门槛的基准点
 const INIT_STAT_MIN = 34;                        // 出生时五维的随机范围（+家庭/性格修正）
 const INIT_STAT_MAX = 54;
 
+// 天赋型属性：出生时抽取的“最终上限”范围（偏态：普通偏弱居多，拔尖的少）
+const TALENT_STATS = ['intel', 'body', 'charm'];
+const TALENT_CAP_MIN = 62;
+const TALENT_CAP_BASE_MAX = 120;                 // 基础抽取上限（天赋卡再往上加）
+const TALENT_CAP_HARD_MAX = 132;
+const FINAL_CAP_DYNAMIC = STAGE_CAPS[STAGE_CAPS.length - 1]; // 情商 / 毅力 / 晶体智力的最终上限（人人一样）
+const CRYSTAL_UNLOCK_STAGE = 4;                  // 晶体智力：工作阶段（学段下标 4）才解锁
+
+// 兜底值：体质、魅力再怎么跌落也有个底，不会一直掉到 0
+const FLOOR_STAT = { body: 20, charm: 28 };
+
 // 年龄与退化：6 岁入学，每升一学年长一岁
 const AGE_START = 6;
-// 每项属性的巅峰年龄与年退化速度（只在年龄超过巅峰后生效）
+// 巅峰年龄与年退化速度（只在年龄超过巅峰后生效）
 const AGING_RULES = {
-  intel: { peak: 30, rate: 0.75 },  // 脑力反应：30 岁后缓慢变慢
-  body:  { peak: 24, rate: 1.0 },   // 体能：25 岁后开始下滑，越老越快
-  eq:    { peak: 55, rate: 0.25 },  // 情商：越活越明白，很晚才退化
-  charm: { peak: 26, rate: 0.65 },  // 外形：26 岁后慢慢变化
-  will:  { peak: 42, rate: 0.4 }    // 冲劲：42 岁后渐减
+  intel:   { peak: 22, rate: 0.85 }, // 流体智力：20 岁出头见顶，之后缓慢回落
+  body:    { peak: 24, rate: 1.0 },  // 体能：25 岁后下滑，越老越快
+  charm:   { peak: 26, rate: 0.65 }, // 外形：26 岁后慢慢变化
+  will:    { peak: 42, rate: 0.4 },  // 冲劲：42 岁后渐减
+  eq:      { peak: 58, rate: 0.25 }, // 情商像晶体智力：越活越明白，很晚才退化
+  crystal: { peak: 58, rate: 0.3 }   // 晶体智力：中年还在涨，晚年才回落
 };
+
+// 活力维护：一学年里运动 / 出门社交太少，体质、魅力会向兜底值回落
+const NEGLECT = {
+  body:  { counter: 'sport',  need: 3, zeroLoss: 2, floor: FLOOR_STAT.body,  why: '今年几乎没运动' },
+  charm: { counter: 'social', need: 3, zeroLoss: 2, floor: FLOOR_STAT.charm, why: '今年很少出门和朋友玩' }
+};
+const SPORT_PLACES = ['park', 'court']; // 公园、篮球场算“运动”
 
 // 年级 → 学段下标：小学 1-6、初中 7-9、高中 10-12、大学 13-16、工作 17+
 function stageIndex(grade) {
@@ -79,23 +107,44 @@ function stageByAge(age) {
   if (age < 60) return 5;
   return 6;
 }
-function statCap(grade) { return STAGE_CAPS[Math.min(stageIndex(grade), STAGE_CAPS.length - 1)]; }
+function stageUnlock(grade) { return STAGE_CAPS[Math.min(stageIndex(grade), STAGE_CAPS.length - 1)]; }
+/** 当前阶段上限：天赋型 = min(天赋最终上限, 阶段解锁)；情商 / 毅力 = 阶段解锁；晶体智力工作前为 0（未解锁） */
+function statCapFor(caps, key, grade) {
+  if (key === 'crystal') return stageIndex(grade) >= CRYSTAL_UNLOCK_STAGE ? stageUnlock(grade) : 0;
+  const unlock = stageUnlock(grade);
+  if (TALENT_STATS.includes(key)) {
+    const finalCap = (caps && caps[key] != null) ? caps[key] : FINAL_CAP_DYNAMIC;
+    return Math.min(unlock, finalCap);
+  }
+  return unlock;
+}
+function statCap(key, grade) { return statCapFor(state && state.finalCaps, key, grade); }
+function statFloor(key) { return FLOOR_STAT[key] || 0; }
 function stageDecay(grade) { return STAGE_DECAY[Math.min(stageIndex(grade), STAGE_DECAY.length - 1)]; }
 function round1(n) { return Math.round(n * 10) / 10; }
 function round2(n) { return Math.round(n * 100) / 100; }
 
+// 属性提升只认整数：把“期望收益”按概率进位成整数（期望值不变），面板上永远只出现 +1 / +2
+function rollStatGain(expected) {
+  if (!(expected > 0)) return 0;
+  const base = Math.floor(expected + 1e-9);
+  const frac = expected - base;
+  return base + (Math.random() < frac ? 1 : 0);
+}
+
 /* ---------- 学年结算：成长看“一年”，不看“多少回合” ----------
  * 一学年排 10 周也好、42 周也好，这一年总共能长多少分是定的。
  * 单周收益按 WEEKS_REF / WEEKS_PER_GRADE 缩放：周数翻几倍，每周就只涨几分之一。
- * （现在 WEEKS_PER_GRADE = 10，系数为 1，数值与原先完全一致；
- *   若把学年改成 42 周，系数自动变成 10/42，不需要重写任何事件数值。）
+ * （现在 WEEKS_PER_GRADE = 10，系数为 1，数值与原先完全一致。）
  */
 const WEEKS_REF = 10;
 function turnScale() { return WEEKS_REF / WEEKS_PER_GRADE; }
 
 /**
- * 每年一次（升学年时）的属性退化：年龄超过各项巅峰后，按规则逐年下滑。
- * 返回实际变化（用于提示/记录）。小学阶段（6–12 岁）不会触发。
+ * 每年一次（升学年时）的自然变化：
+ * 1) 年龄超过巅峰的属性按规则回落（小学阶段不会触发）；
+ * 2) 长期不运动 / 不社交：体质、魅力向兜底值回落。
+ * 返回实际变化（用于提示/记录）。
  */
 function applyAging(s) {
   const age = s.age != null ? s.age : AGE_START + ((s.grade || 1) - 1);
@@ -103,23 +152,57 @@ function applyAging(s) {
   for (const key of STAT_KEYS) {
     const rule = AGING_RULES[key];
     if (!rule) continue;
+    if (key === 'crystal' && statCapFor(s.finalCaps, key, s.grade) <= 0) continue;
     const over = age - rule.peak;
     if (over <= 0) continue;
     const cur = s.stats[key];
-    const cap = STAGE_CAPS[Math.min(stageByAge(age), STAGE_CAPS.length - 1)];
+    const floor = statFloor(key);
+    if (cur <= floor) continue;
+    const cap = statCapFor(s.finalCaps, key, s.grade);
     // 越老掉得越快；带一点随机波动，避免所有人同年一起掉
     const raw = rule.rate * (0.45 + over / 32) * (0.7 + Math.random() * 0.6);
     let loss = Math.floor(raw) + (Math.random() < raw - Math.floor(raw) ? 1 : 0);
     if (loss <= 0) continue;
-    const floor = Math.min(cur, 15);
-    const next = clamp(round1(cur - loss), floor, Math.min(cap, MAX_STAT));
-    const applied = round1(next - cur);
+    const next = clamp(cur - loss, floor, Math.min(cap, MAX_STAT));
+    const applied = next - cur;
     if (applied < 0) {
       s.stats[key] = next;
       diffs.push(makeDiff(key, applied));
     }
   }
   return diffs;
+}
+
+/** 年度活力结算：一学年里运动 / 社交次数不达标，体质、魅力向兜底值回落（整数） */
+function applyNeglect(s) {
+  const diffs = [];
+  const yc = s.yearCounts || {};
+  for (const key of Object.keys(NEGLECT)) {
+    const rule = NEGLECT[key];
+    const count = yc[rule.counter] || 0;
+    if (count >= rule.need) continue;
+    const cur = s.stats[key];
+    if (cur <= rule.floor) continue;
+    const want = count === 0 ? rule.zeroLoss : 1;
+    const next = Math.max(rule.floor, cur - want);
+    const applied = next - cur;
+    if (applied < 0) {
+      s.stats[key] = next;
+      const d = makeDiff(key, applied);
+      d.reason = rule.why;
+      diffs.push(d);
+    }
+  }
+  return diffs;
+}
+
+/** 天赋上限评级（给出生页展示用） */
+function talentRank(finalCap) {
+  if (finalCap >= 112) return '拔尖';
+  if (finalCap >= 100) return '优秀';
+  if (finalCap >= 86) return '不错';
+  if (finalCap >= 72) return '普通';
+  return '偏弱';
 }
 
 let state = null;
@@ -198,6 +281,20 @@ function relationFactor(cur) {
 /* ==========================================================================
    出生
    ========================================================================== */
+// 出生时定下天赋型属性的“最终上限”：偏态抽取，普通偏弱居多，拔尖的少；天赋卡再补一点先天上限
+function rollFinalCaps(talent) {
+  const caps = {};
+  for (const k of TALENT_STATS) {
+    let cap = Math.round(TALENT_CAP_MIN + Math.pow(Math.random(), 1.15) * (TALENT_CAP_BASE_MAX - TALENT_CAP_MIN));
+    cap += (talent.capMods && talent.capMods[k]) || 0;
+    caps[k] = clamp(cap, TALENT_CAP_MIN, TALENT_CAP_HARD_MAX);
+  }
+  caps.eq = FINAL_CAP_DYNAMIC;
+  caps.will = FINAL_CAP_DYNAMIC;
+  caps.crystal = FINAL_CAP_DYNAMIC;
+  return caps;
+}
+
 function rollBirth() {
   const family = weightedPick(FAMILIES, FAMILIES.map(f => f.weight));
   const personality = pickOne(PERSONALITIES);
@@ -207,11 +304,15 @@ function rollBirth() {
   const avatar = pickOne(AVATARS);
   const avatarColor = pickOne(AVATAR_COLORS);
 
+  const finalCaps = rollFinalCaps(talent);
   const stats = {};
-  for (const k of STAT_KEYS) {
-    // 出生时是 6 岁孩子的起点，离小学阶段的上限还留出成长空间
-    stats[k] = clamp(randInt(INIT_STAT_MIN, INIT_STAT_MAX) + (family.mods[k] || 0) + (personality.mods[k] || 0), 8, statCap(1) - 3);
+  for (const k of CORE_KEYS) {
+    // 出生时是 6 岁孩子的起点；小学阶段上限 = min(天赋最终上限, 小学解锁值)，初始值会留出成长空间
+    const cap = statCapFor(finalCaps, k, 1);
+    const base = randInt(INIT_STAT_MIN, INIT_STAT_MAX) + (family.mods[k] || 0) + (personality.mods[k] || 0);
+    stats[k] = clamp(base, 8, Math.max(8, cap - 5));
   }
+  stats.crystal = 0; // 晶体智力：工作后才解锁
   stats.mood = clamp(62 + (family.mods.mood || 0) + (personality.mods.mood || 0) + randInt(-5, 5), 18, 92);
   stats.stress = clamp(18 + (family.mods.stress || 0) + (personality.mods.stress || 0) + randInt(-4, 6), 4, 82);
   stats.knowledge = 0;
@@ -219,7 +320,7 @@ function rollBirth() {
 
   return {
     family, personality, talent, quirk, name, avatar, avatarColor,
-    stats, familyRel,
+    stats, finalCaps, familyRel,
     code: String(randInt(100000, 999999))
   };
 }
@@ -238,7 +339,7 @@ function makeFriend(s, metAs) {
   const arch = FRIEND_ARCHETYPES[archId];
 
   const fstats = {};
-  for (const k of STAT_KEYS) {
+  for (const k of CORE_KEYS) {
     fstats[k] = clamp(52 + (arch.mods[k] || 0) + randInt(-8, 8), 15, 90);
   }
 
@@ -280,6 +381,8 @@ function createInitialState(birth) {
     stamina: maxStamina,
     maxStamina,
     stats: Object.assign({}, birth.stats),
+    finalCaps: Object.assign({}, birth.finalCaps), // 各项属性的最终上限（天赋型在出生时定下，动态型人人相同）
+    yearCounts: { sport: 0, social: 0 },           // 本学年的运动 / 社交次数（算年度活力，决定体质、魅力是否回落）
     familyRel: birth.familyRel,
     friends: [],
     friendSeq: 1,
@@ -404,6 +507,10 @@ function studyMult() {
   else if (s.stats.mood <= 30) m *= 0.8;
   if (s.stats.stress >= 70) m *= 0.8;
   else if (s.stats.stress <= 30) m *= 1.03;
+  // 身体是本钱：体质差，脑子转得慢、坐不住，学习效率打折；体质好则学得进
+  if (s.stats.body < 38) m *= 0.78;
+  else if (s.stats.body < 52) m *= 0.9;
+  else if (s.stats.body >= 72) m *= 1.05;
   return clamp(m, 0.55, 1.5);
 }
 
@@ -484,27 +591,31 @@ function applyEffects(raw, opts) {
         if (val <= 0) continue;
       }
     } else if (STAT_KEYS.includes(key)) {
-      if (val > 0 && sourceType === 'place' && (key === 'body' || key === 'charm') && s.talent.id === 'sport') {
-        val = Math.ceil(val * 1.3);
-      }
       if (val > 0) {
-        // 成长阶梯：不能超过当前学段的上限；越靠近上限越难涨；越到高学段单次收益越小
-        const cur = s.stats[key];
-        const cap = statCap(s.grade);
-        const room = cap - cur;
-        if (room <= 0.0001) { val = 0; }
-        else {
-          const soft = clamp(room / SOFT_ZONE, 0, 1);
-          const want = Math.min(val * stageDecay(s.grade) * soft, room);
-          val = round1(want);
-          if (val <= 0) val = 0;
+        if (sourceType === 'place' && (key === 'body' || key === 'charm') && s.talent.id === 'sport') {
+          val = Math.ceil(val * 1.3);
         }
+        // 阶段上限（天赋型 = min(天赋最终上限, 阶段解锁)）；越靠近上限越难涨；越到高学段单次收益越小
+        const cur = s.stats[key];
+        const cap = statCapFor(s.finalCaps, key, s.grade);
+        const room = cap - cur;
+        if (room <= 0) {
+          val = 0;
+        } else {
+          const soft = clamp(room / SOFT_ZONE, 0, 1);
+          const expected = val * stageDecay(s.grade) * soft * k;
+          val = Math.min(rollStatGain(expected), room); // 只会是整数 +1 / +2，最多长到上限
+        }
+      } else {
+        // 负面效果：按点数扣整数，但不低于兜底值、也不低于 0
+        const floor = statFloor(key);
+        val = -Math.min(-val, Math.max(0, s.stats[key] - floor));
       }
       if (val === 0) continue;
     }
 
-    // 学年结算：一年排多少周，决定单周只拿全年收益的几分之一
-    if (k !== 1) {
+    // 学年结算：一年排多少周，决定单周只拿全年收益的几分之一（属性已在上面按整数换算过，这里只处理心情/关系等）
+    if (k !== 1 && !STAT_KEYS.includes(key)) {
       val = round2(val * k);
       if (val === 0) continue;
     }
@@ -516,10 +627,11 @@ function applyEffects(raw, opts) {
       s.stats.knowledge = clamp(before + val, 0, 100);
       applied = s.stats.knowledge - before;
       if (val > 0) actualKnowledge += applied;
-    } else if (key === 'intel' || key === 'body' || key === 'eq' || key === 'charm' || key === 'will') {
+    } else if (STAT_KEYS.includes(key)) {
       const before = s.stats[key];
-      s.stats[key] = clamp(round2(before + val), 0, statCap(s.grade));
-      applied = round2(s.stats[key] - before);
+      const cap = statCapFor(s.finalCaps, key, s.grade);
+      s.stats[key] = clamp(before + val, statFloor(key), Math.max(statFloor(key), cap));
+      applied = s.stats[key] - before;
     } else if (key === 'mood' || key === 'stress') {
       const before = s.stats[key];
       s.stats[key] = clamp(before + val, 0, 100);
@@ -616,7 +728,7 @@ function buildReaction(score, s) {
 /* ==========================================================================
    存档
    ========================================================================== */
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 function saveGame() {
   try {
     if (!state || !state.introDone || state.finished) return;
@@ -633,6 +745,8 @@ function loadSave() {
     const s = data.state;
     if (!s.introDone || s.finished || !s.stats || !Array.isArray(s.friends)) return null;
     if (!s.family || !s.personality || !s.talent || !s.quirk) return null;
+    if (!s.finalCaps || typeof s.finalCaps !== 'object') return null;
+    if (!s.yearCounts) s.yearCounts = { sport: 0, social: 0 };
     if (!(s.grade >= 1 && s.grade <= 6 && s.week >= 1 && s.week <= WEEKS_PER_GRADE)) return null;
     return s;
   } catch (err) { return null; }
@@ -776,6 +890,10 @@ function beginEvent(type, extra) {
     return;
   }
   state.totals[type] = (state.totals[type] || 0) + 1;
+  // 年度活力计数：公园/球场算运动；朋友、家人、出门逛都算社交（决定年末体质、魅力会不会回落）
+  if (!state.yearCounts) state.yearCounts = { sport: 0, social: 0 };
+  if (type === 'place' && extra.place && SPORT_PLACES.includes(extra.place.id)) state.yearCounts.sport += 1;
+  if (type === 'friend' || type === 'family' || type === 'place') state.yearCounts.social += 1;
   pending = {
     kind: 'event', event, ctx, phase: 'intro',
     sourceType: type, cost: extra.cost, isIntro: false
@@ -896,6 +1014,36 @@ function archiveWeek() {
   });
 }
 
+/**
+ * 病倒判定：一周里学习 3 次及以上 + 体质偏低时，有概率感冒。
+ * 返回 { chip } 或 null。会写入本周足迹，方便回看。
+ */
+function maybeFallSick(s) {
+  const studies = (s.weekLog || []).filter(e => e.type === 'study').length;
+  if (studies < 3) return null;
+  const body = s.stats.body;
+  if (body >= 45) return null;
+  const chance = clamp(0.12 + (45 - body) / 90 + (studies - 3) * 0.07, 0, 0.6);
+  if (Math.random() >= chance) return null;
+  const before = body;
+  const floor = statFloor('body');
+  s.stats.body = Math.max(floor, body - 1);
+  s.stats.mood = clamp(s.stats.mood - 4, 0, 100);
+  const dB = s.stats.body - before;
+  const diffMood = -4;
+  const entry = {
+    type: 'milestone',
+    eventId: 'sick',
+    icon: '🤒',
+    title: '硬学出病了',
+    summary: `这一周连着学了 ${studies} 次，本来就偏低的体质扛不住了，你感冒了。`,
+    diffs: [makeDiff('body', dB), makeDiff('mood', diffMood)].filter(Boolean),
+    valence: -1
+  };
+  s.weekLog.push(entry);
+  return { chip: `体质 ${signed(dB)}、心情 ${signed(diffMood)}` };
+}
+
 function onEndWeek() {
   if (!state || pending) return;
   const s = state;
@@ -916,12 +1064,17 @@ function onEndWeek() {
       extra = `；好好休息，心情 +${rec}`;
     }
 
+    // 体质差还硬学：可能病倒（体质 -1、心情 -4，下周体力 -2）
+    const sick = maybeFallSick(s);
+
     s.week += 1;
     s.weekLog = [];
-    s.stamina = s.maxStamina;
+    s.stamina = sick ? Math.max(4, s.maxStamina - 2) : s.maxStamina;
     renderGame();
     saveGame();
-    showToast(`第 ${s.week} 周开始 · 体力回满，压力 -${rec}${extra}`);
+    showToast(sick
+      ? `第 ${s.week} 周开始 · 🤒 你病倒了：${sick.chip}，这周体力只有 ${s.stamina}`
+      : `第 ${s.week} 周开始 · 体力回满，压力 -${rec}${extra}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
@@ -1024,11 +1177,15 @@ function onExamContinue() {
   }
 
   const oldStage = stageIndex(state.grade);
-  const oldCap = statCap(state.grade);
+  const oldCaps = {};
+  for (const k of STAT_KEYS) oldCaps[k] = statCapFor(state.finalCaps, k, state.grade);
   state.grade += 1;
   state.age = (state.age || AGE_START) + 1;
-  // 长大一岁：过了巅峰期的属性会自然回落（小学/中学阶段不会触发）
-  applyAging(state);
+
+  // 长大一岁：年龄退化（成年后才有） + 年度活力结算（今年运动/社交太少，体质、魅力向兜底值回落）
+  const ageDiffs = applyAging(state);
+  const neglectDiffs = applyNeglect(state);
+  state.yearCounts = { sport: 0, social: 0 };
   state.week = 1;
   state.stamina = state.maxStamina;
   state.weekLog = [];
@@ -1039,11 +1196,19 @@ function onExamContinue() {
   renderGame();
   showScreen('game');
   saveGame();
-  if (oldCap !== statCap(state.grade)) {
-    showToast(`升入${GRADE_NAMES[state.grade]} · 五维上限解锁到 ${statCap(state.grade)} 🎉`);
-  } else {
-    showToast(`升入${GRADE_NAMES[state.grade]} · 新的一周开始啦 ⚡`);
+  // 提示：哪些属性解锁了新上限 + 今年的自然变化（退化 / 活力回落）
+  const unlockedNow = STAT_KEYS.filter(k => statCapFor(state.finalCaps, k, state.grade) !== oldCaps[k]);
+  const changes = ageDiffs.concat(neglectDiffs);
+  let msg = `升入${GRADE_NAMES[state.grade]}`;
+  if (unlockedNow.length) {
+    const list = unlockedNow.map(k => `${STAT_META[k].label} ${statCapFor(state.finalCaps, k, state.grade)}`).join(' · ');
+    msg += ` · 阶段上限解锁：${list} 🎉`;
+    if (unlockedNow.includes('crystal')) msg += '（晶体智力开启）';
   }
+  for (const d of changes) {
+    msg += ` · ${d.reason ? d.reason + '，' : '年龄增长，'}${d.label} ${signed(d.delta)}`;
+  }
+  showToast(msg);
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
@@ -1095,13 +1260,13 @@ function buildGraduation(s) {
   const core = s.stats;
 
   let title = '闪闪发光的小学生';
-  if (avg >= 90 && core.intel >= 66) title = '文曲星下凡';
-  else if (STAT_KEYS.every(k => core[k] >= 58) && avg >= 82) title = '六边形小学生';
-  else if (avg >= 86 && core.intel >= 63) title = '小学霸';
+  if (avg >= 88 && core.intel >= 66) title = '文曲星下凡';
+  else if (CORE_KEYS.every(k => core[k] >= 52) && avg >= 80) title = '六边形小学生';
+  else if (avg >= 86 && core.intel >= 62) title = '小学霸';
   else if (avgRel >= 68 && (totals.friend || 0) >= 20) title = '孩子王';
   else if (s.familyRel >= 85) title = '家里的小太阳';
-  else if (core.body >= 68) title = '操场小霸王';
-  else if (core.charm >= 74) title = '人群里的发光体';
+  else if (core.body >= 66) title = '操场小霸王';
+  else if (core.charm >= 72) title = '人群里的发光体';
   else if (s.stats.mood >= 70 && s.stats.stress <= 45) title = '快乐小狗';
   else if (avg >= 80) title = '稳步前进的小学霸';
 
@@ -1120,14 +1285,14 @@ function buildGraduation(s) {
   if (s.familyRel >= 80) addTag('🏠', '家里的小太阳');
   else if (s.familyRel >= 62) addTag('🍲', '恋家的小孩');
 
-  if (core.body >= 68) addTag('🏃', '操场小霸王');
-  else if (core.body >= 58) addTag('🌿', '活力满满');
+  if (core.body >= 66) addTag('🏃', '操场小霸王');
+  else if (core.body >= 55) addTag('🌿', '活力满满');
 
   if (core.intel >= 68) addTag('🧠', '小诸葛');
   else if (core.intel >= 60) addTag('📚', '爱动脑筋');
 
-  if (core.will >= 68) addTag('🧗', '坚持小达人');
-  if (core.charm >= 74) addTag('✨', '人群焦点');
+  if (core.will >= 76) addTag('🧗', '坚持小达人');
+  if (core.charm >= 72) addTag('✨', '人群焦点');
   if (s.stats.mood >= 68 && s.stats.stress <= 45) addTag('🌈', '心态超好');
   if ((totals.study || 0) >= 30) addTag('📖', '课桌前的钉子户');
   if ((totals.place || 0) >= 18) addTag('🗺️', '闲不住的探索家');
