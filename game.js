@@ -82,6 +82,16 @@ function stageByAge(age) {
 function statCap(grade) { return STAGE_CAPS[Math.min(stageIndex(grade), STAGE_CAPS.length - 1)]; }
 function stageDecay(grade) { return STAGE_DECAY[Math.min(stageIndex(grade), STAGE_DECAY.length - 1)]; }
 function round1(n) { return Math.round(n * 10) / 10; }
+function round2(n) { return Math.round(n * 100) / 100; }
+
+/* ---------- 学年结算：成长看“一年”，不看“多少回合” ----------
+ * 一学年排 10 周也好、42 周也好，这一年总共能长多少分是定的。
+ * 单周收益按 WEEKS_REF / WEEKS_PER_GRADE 缩放：周数翻几倍，每周就只涨几分之一。
+ * （现在 WEEKS_PER_GRADE = 10，系数为 1，数值与原先完全一致；
+ *   若把学年改成 42 周，系数自动变成 10/42，不需要重写任何事件数值。）
+ */
+const WEEKS_REF = 10;
+function turnScale() { return WEEKS_REF / WEEKS_PER_GRADE; }
 
 /**
  * 每年一次（升学年时）的属性退化：年龄超过各项巅峰后，按规则逐年下滑。
@@ -170,7 +180,8 @@ function compatWord(compat) {
 
 function makeDiff(key, delta) {
   const meta = EFFECT_META[key] || { label: key };
-  const d = round1(delta);
+  // 周被切得更细时单次变化可能是 0.07 这种量级，保留两位小数，避免四舍五入成 0 丢提示
+  const d = Math.abs(delta) < 0.1 ? round2(delta) : round1(delta);
   return {
     key,
     label: meta.label,
@@ -406,6 +417,9 @@ function applyEffects(raw, opts) {
   const sourceType = o.sourceType || 'none';
   const friend = o.friend || null;
   const worked = Object.assign({}, raw);
+  // 按周结算的事件/恢复要随“一学年的周数”缩放；期末考试与假期一年只有一次，不缩放
+  const perTurn = sourceType !== 'exam' && sourceType !== 'vacation';
+  const k = perTurn ? turnScale() : 1;
 
   // “坐不住”：每次学习事件额外 +1 压力
   if (sourceType === 'study' && s.quirk.id === 'fidget') {
@@ -489,6 +503,12 @@ function applyEffects(raw, opts) {
       if (val === 0) continue;
     }
 
+    // 学年结算：一年排多少周，决定单周只拿全年收益的几分之一
+    if (k !== 1) {
+      val = round2(val * k);
+      if (val === 0) continue;
+    }
+
     // ---- 写入并记录实际变化 ----
     let applied = 0;
     if (key === 'knowledge') {
@@ -498,8 +518,8 @@ function applyEffects(raw, opts) {
       if (val > 0) actualKnowledge += applied;
     } else if (key === 'intel' || key === 'body' || key === 'eq' || key === 'charm' || key === 'will') {
       const before = s.stats[key];
-      s.stats[key] = clamp(round1(before + val), 0, statCap(s.grade));
-      applied = round1(s.stats[key] - before);
+      s.stats[key] = clamp(round2(before + val), 0, statCap(s.grade));
+      applied = round2(s.stats[key] - before);
     } else if (key === 'mood' || key === 'stress') {
       const before = s.stats[key];
       s.stats[key] = clamp(before + val, 0, 100);
@@ -884,15 +904,16 @@ function onEndWeek() {
     archiveWeek();
     s.weeksPlayed = (s.weeksPlayed || 0) + 1;
 
-    // 周末恢复
-    s.stats.stress = clamp(s.stats.stress - 2, 0, 100);
+    // 周末恢复（和成长一样按学年周数缩放：周数排得越密，每周恢复得越少）
+    const rec = round2(2 * turnScale());
+    s.stats.stress = clamp(s.stats.stress - rec, 0, 100);
     let extra = '';
     if (s.stats.stress >= 80) {
-      s.stats.mood = clamp(s.stats.mood - 2, 0, 100);
-      extra = '；压力太大，心情 -2';
+      s.stats.mood = clamp(s.stats.mood - rec, 0, 100);
+      extra = `；压力太大，心情 -${rec}`;
     } else if (s.stats.mood < 45) {
-      s.stats.mood = clamp(s.stats.mood + 2, 0, 100);
-      extra = '；好好休息，心情 +2';
+      s.stats.mood = clamp(s.stats.mood + rec, 0, 100);
+      extra = `；好好休息，心情 +${rec}`;
     }
 
     s.week += 1;
@@ -900,7 +921,7 @@ function onEndWeek() {
     s.stamina = s.maxStamina;
     renderGame();
     saveGame();
-    showToast(`第 ${s.week} 周开始 · 体力回满，压力 -2${extra}`);
+    showToast(`第 ${s.week} 周开始 · 体力回满，压力 -${rec}${extra}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }

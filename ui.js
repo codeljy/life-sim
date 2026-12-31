@@ -216,8 +216,8 @@ function renderBirth() {
           <div class="stat-list">${statRows}</div>
           <p class="cap-hint">🌱 五维是 6 岁时的起点，小学阶段上限为 ${statCap(1)}。升入初中、高中、大学后上限逐级解锁（${STAGE_CAPS.slice(0, 4).join(' → ')} → ${STAGE_CAPS[4]}），整条尺子到 ${MAX_STAT}。100 是很优秀的成年人，多数人一辈子总有几项到不了；中年以后有些属性还会随年龄回落。</p>
           <div class="self-state-row">
-            <span>😊 初始心情 <b>${b.stats.mood}</b></span>
-            <span>😮‍💨 初始压力 <b>${b.stats.stress}</b></span>
+            <span>😊 初始心情 <b>${Math.round(b.stats.mood)}</b></span>
+            <span>😮‍💨 初始压力 <b>${Math.round(b.stats.stress)}</b></span>
             <span>⚡ 每周体力 <b>${maxStamina}</b></span>
           </div>
           <div class="trait-grid">
@@ -413,11 +413,11 @@ function renderGame() {
             </div>
             <div class="state-meter mood ${s.stats.mood < 35 ? 'low' : ''}">
               <span>${moodFace(s.stats.mood)} 心情</span>
-              <div class="bar"><i style="width:${s.stats.mood}%"></i></div><b>${s.stats.mood}</b>
+              <div class="bar"><i style="width:${s.stats.mood}%"></i></div><b>${Math.round(s.stats.mood)}</b>
             </div>
             <div class="state-meter stress">
               <span>${stressFace(s.stats.stress)} 压力</span>
-              <div class="bar"><i style="width:${s.stats.stress}%"></i></div><b>${s.stats.stress}</b>
+              <div class="bar"><i style="width:${s.stats.stress}%"></i></div><b>${Math.round(s.stats.stress)}</b>
             </div>
           </div>
         </section>
@@ -756,8 +756,8 @@ function renderEnd() {
   const tagHtml = g.tags.map(t => `<span class="grad-tag">${t.icon} ${t.text}</span>`).join('');
   const totals = g.totals;
   const activityChips = `<div class="chips" style="margin-top:12px">
-    <span class="chip neutral">😊 毕业心情 ${s.stats.mood}</span>
-    <span class="chip neutral">😮‍💨 毕业压力 ${s.stats.stress}</span>
+    <span class="chip neutral">😊 毕业心情 ${Math.round(s.stats.mood)}</span>
+    <span class="chip neutral">😮‍💨 毕业压力 ${Math.round(s.stats.stress)}</span>
     <span class="chip neutral">📚 学习 ${totals.study || 0} 次</span>
     <span class="chip neutral">🤝 朋友 ${totals.friend || 0} 次</span>
     <span class="chip neutral">🏠 家人 ${totals.family || 0} 次</span>
