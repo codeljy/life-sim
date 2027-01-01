@@ -1409,25 +1409,50 @@ button.info-btn:hover { filter: brightness(.95); text-decoration: underline dott
   display: inline-block; margin-top: 3px; padding: 2px 9px; border-radius: 999px;
   font-size: 10.5px; font-weight: 800; color: var(--ec, #8a611f); background: var(--esoft, #f9ecd0);
 }
-.info-desc { margin: 0 0 10px; font-size: 13px; line-height: 1.75; color: var(--ink-2); }
+.info-desc { margin: 0 0 10px; font-size: 12.5px; line-height: 1.8; color: var(--ink-2); }
 .info-rows {
-  display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px;
-  padding: 9px 11px; border-radius: 11px; background: rgba(250, 244, 233, .85);
+  display: grid; grid-template-columns: minmax(64px, auto) minmax(0, 1fr);
+  column-gap: 12px; row-gap: 6px; margin-bottom: 10px;
+  padding: 10px 12px; border-radius: 11px; background: rgba(250, 244, 233, .85);
   border: 1px solid rgba(140, 115, 80, .16);
 }
-.info-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 11.5px; line-height: 1.6; }
-.info-row > span { color: var(--ink-soft); font-weight: 600; flex: none; }
-.info-row > b { color: var(--ink); font-weight: 700; text-align: right; }
+.info-row { display: contents; }
+.info-row > span {
+  color: var(--ink-soft); font-weight: 600; font-size: 11px; line-height: 1.7;
+  white-space: nowrap; align-self: start;
+}
+.info-row > b {
+  color: var(--ink); font-weight: 700; font-size: 11.5px; line-height: 1.65;
+  text-align: left; min-width: 0; overflow-wrap: anywhere;
+}
 .info-tips { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .info-tips li {
-  position: relative; padding: 7px 10px 7px 24px; border-radius: 9px;
-  font-size: 11.5px; line-height: 1.65; color: var(--ink-soft);
+  padding: 8px 11px; border-radius: 9px;
+  font-size: 11.5px; line-height: 1.7; color: var(--ink-soft);
   background: rgba(246, 238, 224, .68); border-left: 3px solid var(--ec, #c28727);
 }
-.info-tips li::before { content: "·"; position: absolute; left: 11px; top: 6px; font-weight: 900; color: var(--ec, #c28727); }
 
 @media (max-width: 640px) {
   .gift-item { flex-wrap: wrap; }
   .gift-item .btn { width: 100%; }
   .friend-mini-bday { max-width: 100%; }
 }
+
+
+/* 心愿状态标志（未完成 / 已完成）与心愿卡信息排版（v10） */
+.wish-head-right { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.wish-status {
+  display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px;
+  font-size: 10px; font-weight: 800; line-height: 1.5; white-space: nowrap;
+}
+.wish-status.doing { color: #8a5a1c; background: rgba(249, 236, 208, .95); border: 1px solid rgba(194, 135, 39, .34); }
+.wish-status.done { color: #34604a; background: rgba(222, 240, 226, .95); border: 1px solid rgba(92, 136, 108, .42); }
+.wish-card.done { border-left-color: rgba(92, 136, 108, .7); background: rgba(244, 250, 243, .78); }
+.wish-way { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; margin-top: 7px; font-size: 11px; line-height: 1.6; }
+.wish-way span { flex: none; font-weight: 700; color: var(--ink-faint); }
+.wish-way b { font-weight: 800; color: #7a4b1d; }
+.wish-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.wish-meta span { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.wish-meta .ok { color: #3f6b52; background: rgba(224, 240, 226, .85); }
+.wish-meta .no { color: #a3452a; background: rgba(251, 231, 223, .85); }
+.wish-next { margin-top: 7px; font-size: 10.5px; line-height: 1.6; color: var(--ink-faint); }

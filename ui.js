@@ -386,26 +386,50 @@ function logItemHtml(e, live) {
 function wishCardHtml() {
   const s = state;
   const w = s.wish;
+  const done = s.wishDoneInfo;
   if (!w) {
+    if (done && s.wishCooldown > 0) {
+      return `<div class="life-card wish-card done">
+        <div class="life-card-top">
+          <button type="button" class="life-kicker info-btn" data-action="show-info" data-info="wish">💭 当前心愿</button>
+          <span class="wish-status done">✅ 已完成</span>
+        </div>
+        <div class="wish-main">
+          <span class="wish-icon">${done.icon}</span>
+          <div class="wish-body">
+            <b>${done.title}</b>
+            <p>已经做到啦，心情↑ 压力↓ 已计入。</p>
+          </div>
+        </div>
+        <div class="wish-next">下一个心愿还在路上，过阵子再来～</div>
+      </div>`;
+    }
     const txt = s.wishCooldown > 0 ? '刚达成一个心愿，下一个还在路上～' : '暂时没有特别想要的，先过好眼前这周。';
     return `<div class="life-card wish-card empty">
-      <div class="life-card-top"><span class="life-kicker">💭 当前心愿</span></div>
+      <div class="life-card-top"><button type="button" class="life-kicker info-btn" data-action="show-info" data-info="wish">💭 当前心愿</button></div>
       <p class="life-empty">${txt}</p>
     </div>`;
   }
   const urgent = w.weeksLeft <= 1;
   return `<div class="life-card wish-card${urgent ? ' urgent' : ''}">
     <div class="life-card-top">
-      <span class="life-kicker">💭 当前心愿</span>
-      <span class="wish-time${urgent ? ' urgent' : ''}">${urgent ? '⏳ 只剩最后 1 周！' : `还剩 ${w.weeksLeft} 周`}</span>
+      <button type="button" class="life-kicker info-btn" data-action="show-info" data-info="wish">💭 当前心愿</button>
+      <span class="wish-head-right">
+        <span class="wish-status doing">未完成</span>
+        <span class="wish-time${urgent ? ' urgent' : ''}">${urgent ? '⏳ 只剩 1 周！' : `还剩 ${w.weeksLeft} 周`}</span>
+      </span>
     </div>
     <div class="wish-main">
       <span class="wish-icon">${w.icon}</span>
       <div class="wish-body">
         <b>${w.title}</b>
         <p>${w.desc}</p>
-        <small>✅ 满足方式：<em>${w.how}</em> · 达成：心情↑ 压力↓ ｜ 落空：压力大增 心情大降</small>
       </div>
+    </div>
+    <div class="wish-way"><span>完成方式</span><b>${w.how}</b></div>
+    <div class="wish-meta">
+      <span class="ok">达成 心情↑ 压力↓</span>
+      <span class="no">落空 心情↓ 压力↑</span>
     </div>
     <div class="wish-dots" aria-hidden="true"><i class="${w.weeksLeft >= 1 ? 'on' : ''}"></i><i class="${w.weeksLeft >= 2 ? 'on' : ''}"></i></div>
   </div>`;
@@ -472,11 +496,11 @@ function renderGame() {
   const pips = Array.from({ length: s.maxStamina }, (_, i) => `<i class="pip ${i < s.stamina ? 'on' : ''}"></i>`).join('');
 
   const actions = [
-    { action: 'act-study', cls: 'action-study', icon: '📚', costLabel: '⚡ 3 体力', minCost: 3, title: '学习', desc: '认真听讲、写作业、被老师点名……学习总有收获，只是性价比不同；体质差时效率打折，连着硬学还容易生病。', gain: '学业↑ 智力↑ 毅力↑', cta: '去学习 →' },
-    { action: 'act-friend', cls: 'action-friend', icon: '🤝', costLabel: '⚡ 2 体力', minCost: 2, title: '朋友', desc: '找小伙伴玩。合拍的人越玩越亲，不合拍的人也可能闹别扭。', gain: '朋友好感 ↔ 心情 ↔', cta: '找朋友 →' },
-    { action: 'act-family', cls: 'action-family', icon: '🏠', costLabel: '⚡ 2 体力', minCost: 2, title: '家人', desc: '回家吃饭、聊天、被关心，也可能被比较。', gain: '家人亲密 ↔ 心情 ↔', cta: '回家看看 →' },
-    { action: 'act-place', cls: 'action-place', icon: '🗺️', costLabel: '⚡ 2 起', minCost: 2, title: '场所', desc: '公园、球场、图书馆、小卖部、游戏厅……不同的地方，不同的奇遇。', gain: '体质 / 智力 / 心情', cta: '出门逛逛 →' },
-    { action: 'act-hobby', cls: 'action-hobby', icon: '🎨', costLabel: '⚡ 2 体力', minCost: 2, title: '爱好', desc: ownedHobbyList.length ? `用家里的${ownedHobbyList.map(h => `${h.icon}${h.name}`).join('、')}打发一个下午，既解压也能长本事。` : '还没有爱好工具。去「我的小家」的零花钱商店看看，画画、练琴、练球、玩电脑都能解锁。', gain: '心情↑ 专长↑', cta: ownedHobbyList.length ? '开始练 →' : '去商店 →' }
+    { action: 'act-study', cls: 'action-study', icon: '📚', costLabel: '⚡ 3 体力', minCost: 3, title: '学习', desc: '听课、写作业。总有收获，只是多少不同。', gain: '学业↑ 智力↑ 毅力↑', cta: '去学习 →' },
+    { action: 'act-friend', cls: 'action-friend', icon: '🤝', costLabel: '⚡ 2 体力', minCost: 2, title: '朋友', desc: '找小伙伴玩，合拍的越玩越亲。', gain: '朋友好感 ↔ 心情 ↔', cta: '找朋友 →' },
+    { action: 'act-family', cls: 'action-family', icon: '🏠', costLabel: '⚡ 2 体力', minCost: 2, title: '家人', desc: '回家吃顿饭，聊聊天。', gain: '家人亲密 ↔ 心情 ↔', cta: '回家看看 →' },
+    { action: 'act-place', cls: 'action-place', icon: '🗺️', costLabel: '⚡ 2 起', minCost: 2, title: '场所', desc: '出门逛逛，每个地方有不同的奇遇。', gain: '体质 / 智力 / 心情', cta: '出门逛逛 →' },
+    { action: 'act-hobby', cls: 'action-hobby', icon: '🎨', costLabel: '⚡ 2 体力', minCost: 2, title: '爱好', desc: ownedHobbyList.length ? `练一练${ownedHobbyList.map(h => `${h.icon}${h.name}`).join('、')}，解压又长本事。` : '还没有爱好工具，去零花钱商店看看。', gain: '心情↑ 专长↑', cta: ownedHobbyList.length ? '开始练 →' : '去商店 →' }
   ].map(actionCardHtml).join('');
 
   const logHtml = s.weekLog.length
@@ -1080,7 +1104,14 @@ function infoAllowance() {
 function infoWish() {
   const s = state;
   const rows = [];
-  if (s && s.wish) rows.push(['当前心愿', `${s.wish.icon} ${s.wish.title} · 还剩 ${s.wish.weeksLeft} 周 · ${s.wish.how}`]);
+  if (s && s.wish) {
+    rows.push(['当前状态', '未完成（进行中）']);
+    rows.push(['当前心愿', `${s.wish.icon} ${s.wish.title} · 还剩 ${s.wish.weeksLeft} 周`]);
+    rows.push(['完成方式', s.wish.how]);
+  } else if (s && s.wishDoneInfo && s.wishCooldown > 0) {
+    rows.push(['当前状态', '✅ 已完成']);
+    rows.push(['已完成心愿', `${s.wishDoneInfo.icon} ${s.wishDoneInfo.title} · 下一个还在路上`]);
+  }
   return {
     icon: '💭', title: '心愿（角色自己的欲望）', tag: '生活', color: '#c28727', soft: '#f9ecd0',
     desc: '角色每两周左右会冒出一个自己的心愿，不受你控制。满足了会开心、松一口气；落空了会压力大增、心情大降，还可能留下情绪困扰。',
@@ -1880,7 +1911,7 @@ function openOnboarding() {
     <ul class="help-list">
       <li><b>每周 10 点体力</b>做行动（学习 3 · 朋友 2 · 家人 2 · 场所 2–3 · 爱好 2），用完就结束本周；每 10 周期末考。</li>
       <li><b>五维不是必涨</b>选项旁的「30%」是这次 +1 的概率；离上限越近越低，到上限要等升学解锁。</li>
-      <li><b>角色有自己的心愿</b>每两周冒出一个，满足会心情↑压力↓；到周数没满足就压力大增、心情大降，还可能闹情绪。</li>
+      <li><b>角色有自己的心愿</b>每两周冒出一个，卡片上标着「未完成 / 已完成」；满足会心情↑压力↓，到周数没满足就压力大增、心情大降，还可能闹情绪。</li>
       <li><b>家庭和朋友是后盾</b>零花钱看家里经济；闹情绪可以找家人 / 朋友倾诉（看关系和对方性格）；零花钱能买零食和爱好工具。</li>
       <li><b>突发与生日</b>每周都可能突然冒出事件（⚡ 不耗体力）；大家都有生日，生日当周送礼效果翻倍。看不懂的地方点一下就有说明。</li>
     </ul>
@@ -1899,7 +1930,7 @@ function openHelp() {
       <li><b>回合</b>一周一回合，10 点体力：学习 3 · 朋友 2 · 家人 2 · 场所 2–3 · 爱好 2。每学年 10 周，第 10 周末期末考；六年读完毕业。</li>
       <li><b>属性</b>智力 / 体质 / 情商 / 魅力 / 毅力 + 学业。智力、体质、魅力上限看天赋，情商、毅力人人相同；升学解锁上限（85 → 105 → … → 185）。大学后新增专业力 / 创造力，工作后新增手艺 / 经营力，并积累行业经验。</li>
       <li><b>概率成长</b>选项旁的「智力 30%」是这次 +1 的概率，不是必涨；离上限越近越低，到上限显示「已满」；🎲 看发挥按属性算成功率。</li>
-      <li><b>心愿 💭</b>角色每两周冒出一个心愿（想要什么、想去哪、想找谁玩），不受你控制。两周内满足 → 心情↑ 压力↓；落空 → 压力大增、心情大降，还可能留下情绪困扰。</li>
+      <li><b>心愿 💭</b>角色每两周冒出一个心愿（想要什么、想去哪、想找谁玩），不受你控制，卡片上标着「未完成 / 已完成」。两周内满足 → 心情↑ 压力↓；落空 → 压力大增、心情大降，还可能留下情绪困扰。</li>
       <li><b>情绪 💢</b>心情大跌或倒霉事件可能让人难过 / 生气 / 焦虑：学习效率打折、更容易起摩擦、每周加压。找家人或朋友聊聊（每周一次，不耗体力），成功率看亲密度 / 好感 + 对方性格（父母风格、朋友原型）+ 情商。</li>
       <li><b>小家与零花钱 🪙</b>零花钱每周按家庭经济到账（亲密高多给，关系差会少给）。商店可买零食、小玩具，或画画工具 / 运动装备 / 乐器 / 电脑解锁「爱好」行动；电脑、乐器等大件要看家里经济撑不撑得起。</li>
       <li><b>朋友 👥</b>好感 ≥60 可「请 TA 帮忙」：补课、陪你散心、介绍新朋友（最多 4 位）；越合拍越不容易闹别扭，家人关系好也会遇事撑腰。</li>

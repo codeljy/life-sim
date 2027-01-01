@@ -409,6 +409,7 @@ function newWish(s, forceId) {
     if (!use.length) { s.wish = null; return null; }
     tpl = pickOne(use);
   }
+  s.wishDoneInfo = null;
   s.wish = {
     id: tpl.id, kind: tpl.kind, target: tpl.target || null,
     icon: tpl.icon, title: tpl.title, desc: tpl.desc, how: tpl.how,
@@ -435,6 +436,7 @@ function trySatisfyWish(s, type, extra) {
   s.wish = null;
   s.wishCooldown = 2;
   s.wishDone = (s.wishDone || 0) + 1;
+  s.wishDoneInfo = { title: w.title, icon: w.icon, weekKey: weekKey(s) };
   s.weekLog.push({
     type: 'milestone', eventId: 'wish_done', icon: '✨',
     title: `心愿达成：${w.title}`,
@@ -713,6 +715,7 @@ function ensureSystems(s) {
   if (typeof s.wishCooldown !== 'number') s.wishCooldown = 0;
   if (typeof s.wishDone !== 'number') s.wishDone = 0;
   if (typeof s.wishFailed !== 'number') s.wishFailed = 0;
+  if (s.wishDoneInfo === undefined) s.wishDoneInfo = null;
   if (!Array.isArray(s.emotions)) s.emotions = [];
   if (typeof s.talkWeekKey !== 'string') s.talkWeekKey = '';
   if (typeof s.helpWeekKey !== 'string') s.helpWeekKey = '';
@@ -866,6 +869,7 @@ function createInitialState(birth) {
     lastWishId: '',
     wishDone: 0,
     wishFailed: 0,
+    wishDoneInfo: null,                            // 最近一次达成的心愿（用于心愿卡上的「已完成」标志）
     emotions: [],                                  // 当前情绪困扰：[{ type:'sad'|'angry'|'anxious', weeksLeft }]
     talkWeekKey: '',                               // 本周是否已经倾诉过（grade-week）
     helpWeekKey: '',                               // 本周是否已经请朋友帮过忙（grade-week）
@@ -1770,6 +1774,7 @@ function onEndWeek() {
         s.wish = null;
         s.wishFailed = (s.wishFailed || 0) + 1;
         s.wishCooldown = 0;
+        s.wishDoneInfo = null;
         let emo = null;
         if (Math.random() < 0.55) emo = grantEmotion(s, pickOne(['sad', 'angry']));
         s.weekLog.push({
