@@ -280,6 +280,9 @@ function fmt(text, ctx) {
     if (key === 'friend') return ctx && ctx.friend ? ctx.friend.name : '朋友';
     if (key === 'name') return state ? state.name : '你';
     if (key === 'place') return ctx && ctx.place ? ctx.place.name : '外面';
+    if (key === 'parent') return (ctx && ctx.parent) || (state && state.family && state.family.singleParent ? '妈妈' : '爸妈');
+    if (key === 'bmonth') return state && state.birthday ? state.birthday.month : '';
+    if (key === 'bday') return state && state.birthday ? state.birthday.day : '';
     return m;
   });
 }
@@ -583,6 +586,85 @@ function doFriendHelp(friendId, kind) {
     diffs };
 }
 
+/* ==========================================================================
+   生活 2.1：生日 · 送礼
+   ========================================================================== */
+function rollBirthday() {
+  return { month: randInt(1, 12), day: randInt(1, 28), week: randInt(1, WEEKS_PER_GRADE) };
+}
+function birthdayText(b) { return b ? `${b.month}月${b.day}日` : ''; }
+function isBirthdayWeek(b, week) { return !!b && b.week === week; }
+function giftById(id) { return GIFTS.find(g => g.id === id) || null; }
+
+/** 这周过生日的家人（单亲家庭只有妈妈） */
+function familyBirthdayThisWeek(s) {
+  const out = [];
+  if (!s) return out;
+  const pb = s.parentBirthdays || {};
+  if (pb.mom && isBirthdayWeek(pb.mom, s.week)) out.push({ who: 'mom', name: '妈妈', birthday: pb.mom });
+  if (!s.family.singleParent && pb.dad && isBirthdayWeek(pb.dad, s.week)) out.push({ who: 'dad', name: '爸爸', birthday: pb.dad });
+  return out;
+}
+function friendBirthdayThisWeek(f, s) { return isBirthdayWeek(f && f.birthday, s ? s.week : 0); }
+function isPlayerBirthdayWeek(s) { return isBirthdayWeek(s && s.birthday, s ? s.week : 0); }
+
+function giftBlockReason(s, gift, target) {
+  if (!s || !gift) return '没有这个礼物。';
+  if ((s.pocket || 0) < gift.price) return `零花钱不够（还差 ¥${gift.price - (s.pocket || 0)}）`;
+  if (target && target.type === 'friend') {
+    const f = s.friends.find(x => x.id === target.friendId);
+    if (!f) return '找不到这位朋友。';
+    if (s.giftWeek && s.giftWeek[f.id] === weekKey(s)) return `这周已经送过${f.name}礼物了`;
+  } else if (target && target.type === 'family') {
+    if (s.familyGiftWeek === weekKey(s)) return '这周已经给家人送过礼物了';
+  } else return '不知道要送给谁。';
+  return '';
+}
+
+function giveGift(giftId, target) {
+  const s = state;
+  const gift = giftById(giftId);
+  const block = giftBlockReason(s, gift, target);
+  if (block) return { ok: false, reason: block };
+  const wk = weekKey(s);
+  if (target.type === 'friend') {
+    const f = s.friends.find(x => x.id === target.friendId);
+    const a = archetypeOf(f);
+    const doubled = isBirthdayWeek(f.birthday, s.week);
+    s.pocket -= gift.price;
+    s.giftWeek = s.giftWeek || {};
+    s.giftWeek[f.id] = wk;
+    s.totals.gift = (s.totals.gift || 0) + 1;
+    const diffs = applyEffects({ friendRel: gift.rel * (doubled ? 2 : 1), mood: doubled ? 3 : 1 }, { sourceType: 'gift', friend: f });
+    const text = doubled
+      ? `今天是${f.name}的生日！你把${gift.icon} ${gift.name}递过去，${f.name}愣了一下，随即笑得眼睛都弯了：“你居然记得！”`
+      : `${gift.icon} ${gift.name}递到${f.name}手里，${a.id === 'stubborn' ? `${f.name}嘴上说着“干嘛突然送我东西”，手却已经收下了` : `${f.name}开心地收下了，还翻来覆去看了好几遍`}。`;
+    s.weekLog.push({
+      type: 'gift', eventId: 'gift_' + gift.id, icon: gift.icon,
+      title: `送${f.name}礼物`, summary: brief(text + (doubled ? '（生日礼物加成 ×2）' : ''), 46),
+      diffs, valence: 1
+    });
+    return { ok: true, gift, doubled, targetType: 'friend', whoName: f.name, friendId: f.id, icon: f.avatar, diffs, text };
+  }
+  // 家人
+  const bday = familyBirthdayThisWeek(s);
+  const doubled = bday.length > 0;
+  s.pocket -= gift.price;
+  s.familyGiftWeek = wk;
+  s.totals.gift = (s.totals.gift || 0) + 1;
+  const diffs = applyEffects({ familyRel: gift.rel * (doubled ? 2 : 1), mood: doubled ? 3 : 1 }, { sourceType: 'gift' });
+  const whoName = doubled ? bday[0].name : '家人';
+  const text = doubled
+    ? `今天是${whoName}的生日！你把${gift.icon} ${gift.name}送给${whoName}，${whoName}把礼物捧在手里看了又看，嘴上说着“乱花钱”，眼睛却一直笑着。`
+    : `你把${gift.icon} ${gift.name}送给家人，${s.parentStyle === 'strict' ? '嘴上念叨了一句“心思别都花在这上面”，转头还是把礼物收进了抽屉' : '大家围着看了半天，直夸你长大了、有心了'}。`;
+  s.weekLog.push({
+    type: 'gift', eventId: 'gift_' + gift.id, icon: gift.icon,
+    title: '给家人送礼物', summary: brief(text + (doubled ? '（生日礼物加成 ×2）' : ''), 46),
+    diffs, valence: 1
+  });
+  return { ok: true, gift, doubled, targetType: 'family', whoName, icon: '🏠', diffs, text };
+}
+
 /* ---------- 零花钱商店 ---------- */
 function itemBlockReason(s, item) {
   if (!item) return '没有这件东西。';
@@ -636,8 +718,17 @@ function ensureSystems(s) {
   if (typeof s.helpWeekKey !== 'string') s.helpWeekKey = '';
   if (!s.parentStyle) s.parentStyle = (s.family && s.family.parentStyle) || 'gentle';
   if (!s.industryExp) s.industryExp = {};
+  // 生活 2.1 字段
+  if (!s.birthday) s.birthday = rollBirthday();
+  if (!s.parentBirthdays) s.parentBirthdays = { dad: rollBirthday(), mom: rollBirthday() };
+  if (typeof s.birthdayDoneGrade !== 'number') s.birthdayDoneGrade = 0;
+  if (!s.giftWeek || typeof s.giftWeek !== 'object') s.giftWeek = {};
+  if (typeof s.familyGiftWeek !== 'string') s.familyGiftWeek = '';
+  if (s.chain === undefined) s.chain = null;
+  if (typeof s.weekToast !== 'string') s.weekToast = '';
+  for (const f of s.friends || []) if (!f.birthday) f.birthday = rollBirthday();
   if (!s.totals) s.totals = {};
-  for (const k of ['study', 'friend', 'family', 'place', 'hobby']) if (typeof s.totals[k] !== 'number') s.totals[k] = 0;
+  for (const k of ['study', 'friend', 'family', 'place', 'hobby', 'gift', 'sudden']) if (typeof s.totals[k] !== 'number') s.totals[k] = 0;
   return s;
 }
 
@@ -686,6 +777,7 @@ function rollBirth() {
     stats, finalCaps, familyRel,
     items: rollHomeItems(family), // 家里本来就有的东西（看家庭经济）
     gender: pickOne(GENDERS),
+    birthday: rollBirthday(),     // 生日：{ month, day, week }（week = 每学年第几周）
     code: String(randInt(100000, 999999))
   };
 }
@@ -740,6 +832,7 @@ function makeFriend(s, metAs) {
     archetype: archId,
     stats: fstats,
     compat, relation, metAs,
+    birthday: rollBirthday(),
     metGrade: s.grade
   };
 }
@@ -778,13 +871,23 @@ function createInitialState(birth) {
     helpWeekKey: '',                               // 本周是否已经请朋友帮过忙（grade-week）
     parentStyle: birth.family.parentStyle || 'gentle',
     industryExp: {},                               // 行业经验：{ it: 12, edu: 8 … }（工作后才有）
+    // ---- 生活 2.1：生日 / 送礼 / 突发事件 / 连续事件 ----
+    birthday: birth.birthday || rollBirthday(),    // 自己的生日
+    parentBirthdays: { dad: rollBirthday(), mom: rollBirthday() }, // 爸妈的生日（单亲只有妈妈）
+    birthdayDoneGrade: 0,                          // 哪个年级已经过了生日（一年一次）
+    giftWeek: {},                                  // 朋友 id → 周 key（每人每周只能送一次礼物）
+    familyGiftWeek: '',                            // 本周是否给家人送过礼物
+    chain: null,                                   // 进行中的连续事件：{ id, step }
+    weekToast: '',                                 // 触发突发事件时暂存的周提示，事件结束后再弹
+    lastSuddenGrade: 0,
+    lastSuddenWeek: 0,
     friends: [],
     friendSeq: 1,
     weekLog: [],
     history: [],
     exams: [],
     recentEvents: [],
-    totals: { study: 0, friend: 0, family: 0, place: 0, hobby: 0 },
+    totals: { study: 0, friend: 0, family: 0, place: 0, hobby: 0, gift: 0, sudden: 0 },
     mastery: 0,
     introDone: false,
     finished: false,
@@ -847,13 +950,20 @@ function riskInfo(r) {
   return { label: '高', cls: 'risk-high', key: 'high' };
 }
 
-function eventWeight(e, risk) {
+/* 关系越亲近，好事越容易发生、坏事越不容易发生（不是只在某个阈值触发一个固定事件） */
+function bondFactors(bond) {
+  const b = clamp(bond == null ? 50 : bond, 0, 100) / 100;
+  return { good: 0.62 + b * 0.86, bad: 1.42 - b * 0.86, neutral: 0.92 + b * 0.16 };
+}
+
+function eventWeight(e, risk, bond) {
   const base = e.weight || 8;
   const lucky = state.talent.id === 'lucky';
   const v = e.valence || 0;
-  if (v < 0) return base * (0.08 + Math.pow(risk, 1.5) * 1.6) * (lucky ? 0.85 : 1);
-  if (v > 0) return base * (1.45 - risk * 0.5) * (lucky ? 1.15 : 1);
-  return base * (1.05 - risk * 0.18) * (lucky ? 1.04 : 1);
+  const bf = bondFactors(bond);
+  if (v < 0) return base * (0.08 + Math.pow(risk, 1.5) * 1.6) * bf.bad * (lucky ? 0.85 : 1);
+  if (v > 0) return base * (1.45 - risk * 0.5) * bf.good * (lucky ? 1.15 : 1);
+  return base * (1.05 - risk * 0.18) * bf.neutral * (lucky ? 1.04 : 1);
 }
 
 function safeWhen(e, s, ctx) {
@@ -879,15 +989,153 @@ function pickEvent(type, ctx) {
   if (!pool.length) pool = candidates;
 
   let risk = 0.5;
-  if (type === 'friend' && c.friend) risk = friendRisk(c.friend);
-  else if (type === 'family') risk = familyRisk();
+  let bond = null;
+  if (type === 'friend' && c.friend) { risk = friendRisk(c.friend); bond = c.friend.relation; }
+  else if (type === 'family') { risk = familyRisk(); bond = s.familyRel; }
   else if (type === 'place' && c.place) risk = placeRisk(c.place);
 
-  const weights = pool.map(e => (type === 'study' ? (e.weight || 8) : eventWeight(e, risk)));
+  const weights = pool.map(e => (type === 'study' ? (e.weight || 8) : eventWeight(e, risk, bond)));
   const chosen = weightedPick(pool, weights);
   s.recentEvents.push(chosen.id);
   if (s.recentEvents.length > 14) s.recentEvents.splice(0, s.recentEvents.length - 14);
   return chosen;
+}
+
+/* ==========================================================================
+   突发事件（每周开始时概率触发；连续事件会占用下一周的触发）
+   - 事件库里 type === 'sudden'：朋友 / 家人 / 自己 / 学校 几类
+   - 一次性事件：来了就来了，给一次有得有失的选择
+   - 连续事件（chain）：第 1 步出现后，下一周会强制接上第 2 步，直到链走完
+   - 关系与家庭氛围：越亲近，好事型突发事件越多；疏远则相反
+   ========================================================================== */
+function suddenPool(s) {
+  return (typeof SUDDEN_EVENTS !== 'undefined' ? SUDDEN_EVENTS : []).filter(e => {
+    if (e.chainId) return false; // 连续事件的后续步骤单独取
+    if (e.birthdayOnly) return false; // 生日事件单独触发
+    if (e.minGrade != null && s.grade < e.minGrade) return false;
+    if (e.maxGrade != null && s.grade > e.maxGrade) return false;
+    return true;
+  });
+}
+
+/** 这周发生突发事件的概率（16%–62%）：朋友多且亲、家庭暖会更高；太累时更低；小锦鲤加成 */
+function suddenChance(s) {
+  let p = 0.34;
+  const warmFriends = (s.friends || []).filter(f => f.relation >= 60).length;
+  p += Math.min(0.10, warmFriends * 0.035);
+  if (s.familyRel >= 70) p += 0.05;
+  else if (s.familyRel < 40) p -= 0.05;
+  if (s.talent.id === 'lucky') p += 0.06;
+  if (s.stats.stress >= 78) p -= 0.05;
+  return clamp(p, 0.16, 0.62);
+}
+
+function suddenBond(s, e, ctx) {
+  if (e.subtype === 'friend' && ctx && ctx.friend) return ctx.friend.relation;
+  if (e.subtype === 'family') return s.familyRel;
+  return null;
+}
+
+/** 主动来找你的朋友：关系越好越可能来 */
+function pickFriendForSudden(s, e) {
+  const friends = s.friends || [];
+  if (!friends.length) return null;
+  const cands = friends.filter(f => {
+    if (e.needRelation != null && f.relation < e.needRelation) return false;
+    if (e.maxRelation != null && f.relation > e.maxRelation) return false;
+    return true;
+  });
+  if (!cands.length) return null;
+  const weights = cands.map(f => 0.35 + Math.pow(Math.max(0, f.relation) / 100, 1.5) * 1.4);
+  return weightedPick(cands, weights);
+}
+
+function pickSudden(s) {
+  const pool = suddenPool(s);
+  if (!pool.length) return null;
+  const recent = new Set((s.recentEvents || []).slice(-6));
+  const scored = [];
+  for (const e of pool) {
+    if (e.needsFriend) {
+      const f = pickFriendForSudden(s, e);
+      if (!f) continue;
+      const ctx = { friend: f };
+      if (!safeWhen(e, s, ctx)) continue;
+      scored.push({ e, ctx });
+    } else {
+      if (!safeWhen(e, s, {})) continue;
+      scored.push({ e, ctx: {} });
+    }
+  }
+  if (!scored.length) return null;
+  let use = scored.filter(x => !recent.has(x.e.id));
+  if (!use.length) use = scored;
+  const weights = use.map(x => {
+    const bond = suddenBond(s, x.e, x.ctx);
+    let w = eventWeight(x.e, 0.5, bond);
+    if (s.talent.id === 'lucky') {
+      const v = x.e.valence || 0;
+      w *= v > 0 ? 1.12 : v < 0 ? 0.9 : 1;
+    }
+    return w;
+  });
+  return weightedPick(use, weights);
+}
+
+function openSuddenModal(event, ctx, extra) {
+  const base = { parent: state && state.family && state.family.singleParent ? '妈妈' : '爸妈' };
+  pending = {
+    kind: 'event', event, ctx: Object.assign(base, ctx || {}), phase: 'intro',
+    sourceType: 'sudden', cost: 0, isIntro: false, isSudden: true,
+    birthday: !!(extra && extra.birthday)
+  };
+  renderEventModal();
+}
+
+function chainStepEvent(chain) {
+  if (!chain) return null;
+  return (typeof SUDDEN_EVENTS !== 'undefined' ? SUDDEN_EVENTS : [])
+    .find(e => e.chainId === chain.id && e.chainStep === chain.step) || null;
+}
+
+/**
+ * 每周开始时调用（周结束进入下一周 / 新学期开始）：
+ * 1) 自己生日那周 → 生日事件（每学年一次）
+ * 2) 有未完成的连续事件 → 强制接上下一步
+ * 3) 否则按 suddenChance 掷一次，由事件库挑一个突发事件
+ * 返回 true 表示弹出了事件（此时周提示暂存到 state.weekToast，事件结束后再弹）
+ */
+function maybeTriggerWeekStart() {
+  const s = state;
+  if (!s || s.finished || !s.introDone || pending) return false;
+  if (s.birthday && s.birthday.week === s.week && s.birthdayDoneGrade !== s.grade && typeof BIRTHDAY_SELF_EVENT !== 'undefined') {
+    s.birthdayDoneGrade = s.grade;
+    s.totals.sudden = (s.totals.sudden || 0) + 1;
+    openSuddenModal(BIRTHDAY_SELF_EVENT, {}, { birthday: true });
+    return true;
+  }
+  if (s.chain) {
+    const ev = chainStepEvent(s.chain);
+    if (ev) {
+      const ctx = {};
+      let ok = safeWhen(ev, s, ctx);
+      if (ok) {
+        s.totals.sudden = (s.totals.sudden || 0) + 1;
+        openSuddenModal(ev, ctx);
+        return true;
+      }
+    }
+    s.chain = null; // 接不上就结束这条链，回到正常流程
+  }
+  if (Math.random() >= suddenChance(s)) return false;
+  const picked = pickSudden(s);
+  if (!picked) return false;
+  s.totals.sudden = (s.totals.sudden || 0) + 1;
+  s.recentEvents = s.recentEvents || [];
+  s.recentEvents.push(picked.e.id);
+  if (s.recentEvents.length > 14) s.recentEvents.splice(0, s.recentEvents.length - 14);
+  openSuddenModal(picked.e, picked.ctx);
+  return true;
 }
 
 /* ==========================================================================
@@ -977,7 +1225,7 @@ function applyEffects(raw, opts) {
         // 关系越亲近，再往上加就越难（也避免动辄满 100）
         const relFactor = relationFactor(friend.relation);
         val = Math.round(val * m * relFactor);
-        if (val <= 0) continue;
+        if (val <= 0) { if (sourceType === 'gift') val = 1; else continue; }
       } else {
         let m = 1;
         if (s.quirk.id === 'stubborn') m *= 1.2;
@@ -987,7 +1235,7 @@ function applyEffects(raw, opts) {
       if (val > 0) {
         const relFactor = relationFactor(s.familyRel);
         val = Math.round(val * relFactor);
-        if (val <= 0) continue;
+        if (val <= 0) { if (sourceType === 'gift') val = 1; else continue; }
       }
     } else if (STAT_KEYS.includes(key)) {
       if (val > 0) {
@@ -1127,7 +1375,7 @@ function buildReaction(score, s) {
 /* ==========================================================================
    存档
    ========================================================================== */
-const SAVE_VERSION = 5;
+const SAVE_VERSION = 6;
 function saveGame() {
   try {
     if (!state || !state.introDone || state.finished) return;
@@ -1207,6 +1455,7 @@ function continueGame() {
   closeModal();
   showScreen('game');
   if (!state.wish && !state.wishCooldown) newWish(state);
+  state.weekToast = '';
   renderGame();
   showToast('欢迎回来，继续你的人生');
   if (typeof maybeShowOnboarding === 'function') maybeShowOnboarding();
@@ -1349,20 +1598,20 @@ function onChoose(idx) {
     const success = Math.random() < chance;
     const branch = success ? g.success : g.fail;
     pending.gamble = { success, chance, statName: gambleStatLabel(g) };
-    finalizeEvent(branch.effects, branch.result);
+    finalizeEvent(branch.effects, branch.result, branch.chain || ch.chain, ch.meta);
     return;
   }
-  finalizeEvent(ch.effects, ch.result);
+  finalizeEvent(ch.effects, ch.result, ch.chain, ch.meta);
 }
 
 function onReveal() {
   if (!pending || pending.kind !== 'event' || pending.phase !== 'intro') return;
   const ev = pending.event;
   if (!ev.auto) return;
-  finalizeEvent(ev.effects, ev.result);
+  finalizeEvent(ev.effects, ev.result, ev.chain, ev.meta);
 }
 
-function finalizeEvent(effects, resultText) {
+function finalizeEvent(effects, resultText, chainSpec, meta) {
   const s = state;
   const diffs = applyEffects(effects, {
     sourceType: pending.sourceType,
@@ -1373,8 +1622,39 @@ function finalizeEvent(effects, resultText) {
   pending.diffs = diffs;
   pending.wishDone = null;
   pending.newEmotion = null;
+  pending.newFriend = null;
+  pending.friendBonus = 0;
+  pending.pocketBonus = 0;
+
+  // 连续事件链：由选项决定下一步（step 0 或不写 → 结束）
+  if (chainSpec && chainSpec.id) {
+    if (chainSpec.step > 0) s.chain = { id: chainSpec.id, step: chainSpec.step };
+    else s.chain = null;
+  } else if (pending.event && pending.event.chainId) {
+    s.chain = null;
+  }
 
   if (!pending.isIntro) {
+    // 选项附加效果：交到新朋友 / 所有朋友涨好感 / 生日红包
+    if (meta) {
+      if (meta.addFriend) {
+        if ((s.friends || []).length < 6) {
+          const nf = makeFriend(s, meta.addFriend);
+          s.friends.push(nf);
+          pending.newFriend = nf;
+        } else if (meta.friendBonus == null) {
+          meta.friendBonus = 1;
+        }
+      }
+      if (meta.friendBonus) {
+        for (const f of s.friends || []) f.relation = clamp(f.relation + meta.friendBonus, 0, 100);
+        pending.friendBonus = meta.friendBonus;
+      }
+      if (meta.pocketBonus) {
+        s.pocket = Math.min(999, (s.pocket || 0) + meta.pocketBonus);
+        pending.pocketBonus = meta.pocketBonus;
+      }
+    }
     const fullText = fmt(resultText, pending.ctx);
     s.weekLog.push({
       type: pending.sourceType,
@@ -1407,6 +1687,7 @@ function finalizeEvent(effects, resultText) {
 function onContinueEvent() {
   if (!pending || pending.kind !== 'event' || pending.phase !== 'outcome') return;
   const wasIntro = !!pending.isIntro;
+  const wasSudden = !!pending.isSudden;
   pending = null;
   closeModal();
 
@@ -1417,6 +1698,13 @@ function onContinueEvent() {
     saveGame();
     showToast('一年级开学啦，第一周开始 ⚡');
     if (typeof maybeShowOnboarding === 'function') maybeShowOnboarding();
+  } else if (wasSudden) {
+    // 突发事件结束：把被事件让位的周提示补上
+    renderGame();
+    const msg = state.weekToast || '';
+    state.weekToast = '';
+    saveGame();
+    if (msg) showToast(msg);
   } else {
     renderGame();
     saveGame();
@@ -1542,6 +1830,16 @@ function onEndWeek() {
       const nw = newWish(s);
       if (nw) newWishTitle = ` · 新的心愿：${nw.icon} ${nw.title}`;
     }
+    // 这周谁过生日（自己生日会触发生日事件，不在这里提示）
+    const bdayWho = [];
+    if (!(s.birthday && s.birthday.week === s.week)) {
+      for (const f of s.friends) if (f.birthday && f.birthday.week === s.week) bdayWho.push(f.name);
+      const pb = s.parentBirthdays || {};
+      if (pb.mom && pb.mom.week === s.week) bdayWho.push('妈妈');
+      if (!s.family.singleParent && pb.dad && pb.dad.week === s.week) bdayWho.push('爸爸');
+    }
+    if (bdayWho.length) notes.push(`🎂 这周生日：${bdayWho.join('、')}`);
+
     renderGame();
     saveGame();
     let msg = sick
@@ -1550,7 +1848,9 @@ function onEndWeek() {
     if (allow > 0) msg += ` · 零花钱 +${allow}元`;
     if (notes.length) msg += ' · ' + notes.join(' · ');
     msg += newWishTitle;
-    showToast(msg);
+    s.weekToast = msg;
+    const hasSudden = maybeTriggerWeekStart();
+    if (!hasSudden) { s.weekToast = ''; showToast(msg); }
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
@@ -1669,6 +1969,7 @@ function onExamContinue() {
   state.stamina = state.maxStamina;
   state.weekLog = [];
   state.recentEvents = [];
+  state.chain = null;          // 连续事件不跨学年
   state.stats.knowledge = 0;
   state.mastery = 0;
   newWish(state);
@@ -1689,7 +1990,9 @@ function onExamContinue() {
   for (const d of changes) {
     msg += ` · ${d.reason ? d.reason + '，' : '年龄增长，'}${d.label} ${signed(d.delta)}`;
   }
-  showToast(msg);
+  state.weekToast = msg;
+  const hasSudden = maybeTriggerWeekStart();
+  if (!hasSudden) { state.weekToast = ''; showToast(msg); }
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
@@ -1778,6 +2081,8 @@ function buildGraduation(s) {
   if ((s.wishDone || 0) >= 4 && (s.wishFailed || 0) <= 1) addTag('🌟', '心想事成');
   else if ((s.wishFailed || 0) >= 3) addTag('💔', '学着和遗憾相处');
   if ((totals.hobby || 0) >= 8) addTag('🎨', '小有才艺');
+  if ((totals.gift || 0) >= 5) addTag('🎁', '送礼小达人');
+  if ((totals.sudden || 0) >= 10) addTag('⚡', '故事收集者');
   if ((totals.study || 0) >= 30) addTag('📖', '课桌前的钉子户');
   if ((totals.place || 0) >= 18) addTag('🗺️', '闲不住的探索家');
   if ((totals.family || 0) >= 16) addTag('🍚', '顾家小能手');

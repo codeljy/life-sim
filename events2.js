@@ -337,7 +337,7 @@ const INTRO_EVENT = {
 const FAMILY_EVENTS_2 = [
   {
     id: 'family_support', type: 'family', title: '爸妈撑腰', icon: '🛡️', weight: 9, minGrade: 1, maxGrade: 6, valence: 1, auto: true,
-    when: (s) => s.familyRel >= 70,
+    when: (s) => s.familyRel >= 65,
     desc: '你在学校受了委屈，回家闷闷不乐。大人看出了不对劲，放下手里的事坐到你旁边：“谁欺负你了？还是遇上什么难事了？别怕，有我们呢。”',
     effects: { mood: 4, stress: -4, familyRel: 3 },
     result: '你把事情原原本本说了一遍。大人听完没有怪你，只说明天会去学校和老师沟通，还给你削了一盘水果。“家里永远是你的退路。”这句话你记了很久。'
@@ -356,14 +356,14 @@ const FAMILY_EVENTS_2 = [
 const FRIEND_EVENTS_2 = [
   {
     id: 'friend_defend', type: 'friend', title: 'TA替你出头', icon: '🛡️', weight: 8, minGrade: 1, maxGrade: 6, valence: 1, auto: true,
-    when: (s, c) => c.friend.relation >= 70,
+    when: (s, c) => c.friend.relation >= 65,
     desc: '有人拿你的短处开玩笑，你正不知道怎么接，{friend}一下子站到你前面：“说够了没有？人家的事轮得到你笑？”',
     effects: { friendRel: 4, mood: 3, stress: -2, eq: 1 },
     result: '起哄的人讪讪散了。{friend}回过头冲你挤挤眼：“别理他们。”你忽然明白，好朋友不是天天黏在一起，而是关键时候会站到你这边。'
   },
   {
     id: 'friend_share', type: 'friend', title: '分你一半', icon: '🍪', weight: 8, minGrade: 1, maxGrade: 6, valence: 1, auto: true,
-    when: (s, c) => c.friend.relation >= 60,
+    when: (s, c) => c.friend.relation >= 55,
     desc: '{friend}神秘兮兮地把手伸到你面前，摊开——是两块烤得有点糊的小饼干。“我偷偷藏的，给你一块。”',
     effects: { friendRel: 3, mood: 4, stress: -1 },
     result: '饼干有点甜过头了，还有点糊味，但你吃得特别香。你俩躲在走廊拐角，一边掉渣一边偷笑。'
@@ -492,4 +492,306 @@ const HOBBY_EVENTS = [
   }
 ];
 
-const EVENTS = [...STUDY_EVENTS, ...FRIEND_EVENTS, ...FAMILY_EVENTS, ...PLACE_EVENTS, ...FAMILY_EVENTS_2, ...FRIEND_EVENTS_2, ...HOBBY_EVENTS];
+/* ==========================================================================
+   突发事件库（生活 2.1）
+   - type: 'sudden' —— 每周开始时概率触发，不消耗体力，不是玩家主动选的行动
+   - 一次性事件：来了就来了，给一次有得有失的选择或直接结果
+   - 连续事件（chain）：第 1 步出现后，下一周会强制接上第 2 步，直到链走完
+       chain_pet   路边的小猫（3 步）     chain_newkid 新来的转学生（3 步）
+       chain_sports 运动会（3 步）
+   - needsFriend: true 的事件由 pickSudden 挑一位朋友（关系越好越可能来）
+   - 所有选择都遵循「有来有回」：每个选项都有得有失，没有白拿的好处
+   ========================================================================== */
+const SUDDEN_EVENTS = [
+  /* ---------- 朋友主动来找你（一次性） ---------- */
+  {
+    id: 'sudden_friend_knock', type: 'sudden', subtype: 'friend', needsFriend: true, needRelation: 25,
+    title: '朋友突然来敲门', icon: '🚪', weight: 11, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '周末下午，门铃突然响了。{friend}背着书包站在门口，脸跑得红扑扑的：“走啊！楼下新开了一块沙地，可好玩了！”',
+    choices: [
+      { text: '抓起外套就跟TA冲下楼', hint: '心情↑↑ 体质↑ 朋友好感↑ 学业↓ 压力↓', effects: { mood: 4, body: 1, friendRel: 3, stress: -2, knowledge: -2 }, result: '你们在沙地上堆城堡、挖地道，一直玩到天擦黑。回家才想起来作业一个字没动，只好在台灯下奋笔疾书到很晚——但这一天玩得真痛快。' },
+      { text: '“等我写完作业再下去！”', hint: '学业↑ 毅力↑ 朋友好感↑ 心情↓ 压力↑', effects: { knowledge: 4, will: 1, friendRel: 1, mood: -1, stress: 1 }, result: '{friend}只好坐在门口等你，时不时探头看你写到哪儿了。作业是写得又快又认真，可听着楼下传来的笑闹声，你的心早就飞出去了。' },
+      { text: '拉TA进屋，两个人一起写作业', hint: '学业↑ 朋友好感↑ 情商↑ 心情↑ 压力↑', effects: { knowledge: 2, friendRel: 2, eq: 1, mood: 1, stress: 1 }, result: '两个人挤在一张桌子上写作业，写着写着就开始互相检查、互相挑错，居然比一个人写得快。写完才一起下楼玩了一小会儿。' }
+    ]
+  },
+  {
+    id: 'sudden_friend_treat', type: 'sudden', subtype: 'friend', needsFriend: true, needRelation: 45,
+    title: '朋友请你吃冰棍', icon: '🍦', weight: 9, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '放学路上，{friend}忽然从背后掏出一根还冒着冷气的冰棍：“我攒的零花钱买的！一根给你，一根我自己吃！”',
+    choices: [
+      { text: '开心地接过来，一起坐在路边吃', hint: '心情↑↑ 朋友好感↑ 压力↓ 体质↓', effects: { mood: 4, friendRel: 2, stress: -1, body: -1 }, result: '你们俩蹲在马路牙子上，一边吃一边看蚂蚁搬家。冰棍化得很快，滴到手上的那几滴你俩都舔干净了。就是吃完嗓子有点干，明天要多喝热水。' },
+      { text: '掰一半，留一半带回家给家人尝尝', hint: '家人亲密↑ 朋友好感↑ 心情↑ 情商↑', effects: { familyRel: 2, friendRel: 1, mood: 2, eq: 1 }, result: '你把那一半裹好放在书包最上层。回家时冰棍已经化了一半，但家人还是笑着说“真甜”，还夸你懂事。{friend}听说了，也觉得你这人挺够意思。' },
+      { text: '摆手婉拒：“你自己吃吧，我不用。”', hint: '毅力↑ 魅力↑ 朋友好感↓ 心情↓', effects: { will: 1, charm: 1, friendRel: -1, mood: -1 }, result: '你咽了口口水，还是摆摆手说不用。{friend}愣了一下，举着冰棍的手停在半空，有点尴尬地自己吃掉了。“下次请你你可不许推了！”TA嘟囔了一句。' }
+    ]
+  },
+  {
+    id: 'sudden_friend_homework', type: 'sudden', subtype: 'friend', needsFriend: true, needRelation: 40,
+    title: '朋友抱着作业来求助', icon: '📝', weight: 9, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '晚上刚吃完饭，{friend}抱着作业本来敲门，一脸不好意思：“这道题我算了半天都算不出来……你能给我讲讲吗？”',
+    choices: [
+      { text: '拿出草稿纸，一道一道讲给TA听', hint: '学业↑ 朋友好感↑↑ 情商↑ 心情↓ 压力↑', effects: { knowledge: 3, friendRel: 3, eq: 1, mood: -1, stress: 1 }, result: '你讲得口干舌燥，{friend}听得直点头。讲第二遍时，你自己忽然也把那道题想得更透了。等把TA送走，已经比平时晚睡了一小时。' },
+      { text: '把自己的作业本借TA抄', hint: '朋友好感↑ 心情↑ 压力↓ 学业↓ 毅力↓', effects: { friendRel: 2, mood: 2, stress: -1, knowledge: -1, will: -1 }, result: '{friend}三下五除二抄完，千恩万谢地走了。你省了事，可心里清楚TA什么都没学会，自己也没好好复习。' },
+      { text: '老实说：“我其实也不太会，明天一起问老师吧。”', hint: '学业↑ 朋友好感↑ 压力↓ 毅力↓', effects: { knowledge: 2, friendRel: 1, stress: -1, will: -1 }, result: '{friend}挠挠头：“那好吧。”第二天你俩真的在下课后把题拿去问了老师，被老师夸了一句“不会就问，好”。就是昨晚少了一次硬着头皮弄懂它的机会。' }
+    ]
+  },
+  {
+    id: 'sudden_friend_sick', type: 'sudden', subtype: 'friend', needsFriend: true, needRelation: 45,
+    title: '朋友生病请假了', icon: '🤒', weight: 8, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '今天{friend}的座位空了一整天。放学时你才听说，TA发烧请假了，要在家休息好几天。',
+    choices: [
+      { text: '放学绕路去TA家，把作业和笔记带给TA', hint: '朋友好感↑↑ 情商↑ 心情↑ 压力↑ 学业↓', effects: { friendRel: 4, eq: 1, mood: 2, stress: 1, knowledge: -1 }, result: '{friend}裹着被子来接你，看到作业本时先哀嚎了一声，又忍不住笑了。TA妈妈硬塞给你两个橘子。回家晚了一点，你的作业只能熬夜补。' },
+      { text: '折一只纸鹤，托同学带给TA', hint: '朋友好感↑↑ 魅力↑ 心情↑ 学业↓', effects: { friendRel: 3, charm: 1, mood: 2, knowledge: -1 }, result: '你在纸鹤翅膀上写了一行小字：“早点好起来。”第二天{friend}就托人带话回来：“纸鹤收到啦，我快好了。”你上课时忍不住偷偷笑。' },
+      { text: '什么也没做，等TA回来再说', hint: '学业↑↑ 毅力↑ 朋友好感↓', effects: { knowledge: 3, will: 1, friendRel: -2 }, result: '你把心思都放在了功课上，这几天作业写得格外认真。只是等{friend}回来时，听别人说“好多同学都去看过我”，看你的眼神有点失落。' }
+    ]
+  },
+  {
+    id: 'sudden_friend_secret', type: 'sudden', subtype: 'friend', needsFriend: true, needRelation: 55,
+    title: '朋友要你保守秘密', icon: '🤫', weight: 8, minGrade: 2, maxGrade: 6, valence: 0,
+    desc: '课间，{friend}把你拉到楼梯拐角，神秘兮兮地压低声音：“我跟你说个事，你千万别告诉别人……”',
+    choices: [
+      { text: '认真听完，并且保证守口如瓶', hint: '朋友好感↑↑ 毅力↑ 压力↑↑', effects: { friendRel: 4, will: 1, stress: 2 }, result: '原来TA把家里的花瓶打碎了，一直没敢说。这个秘密压在你心里，接下来好几天你看见TA爸妈都心虚。但{friend}看你的眼神，明显更亲近了。' },
+      { text: '听完没忍住，转头告诉了同桌', hint: '魅力↑ 心情↑ 朋友好感↓↓', effects: { charm: 1, mood: 1, friendRel: -4 }, result: '消息像长了翅膀，不到一天就传遍了半个班。{friend}红着眼睛来问你，你支支吾吾说不出话。那天以后，TA再也没跟你说过心里话。' },
+      { text: '劝TA：“真要是闯祸了，还是早点跟大人说吧。”', hint: '情商↑ 毅力↑ 朋友好感↑ 压力↑', effects: { eq: 2, will: 1, friendRel: 2, stress: 1 }, result: '{friend}纠结了一整个下午，放学还是主动跟家里坦白了。虽然挨了一顿说，但回来时松了口气：“说了反而踏实。”TA拍拍你：“谢啦，还是你会想办法。”' }
+    ]
+  },
+  {
+    id: 'sudden_friend_borrow', type: 'sudden', subtype: 'friend', needsFriend: true, needRelation: 40,
+    title: '朋友想借你的新文具', icon: '✏️', weight: 8, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '{friend}盯着你的新文具看了半天，终于开口：“这个……能借我用两天吗？我保证不弄坏！”',
+    choices: [
+      { text: '爽快借给TA，还叮嘱别弄丢', hint: '朋友好感↑↑ 压力↑ 心情↓', effects: { friendRel: 3, stress: 1, mood: -1 }, result: '东西是借出去了，可接下来两天你每次看见{friend}，目光都会不自觉地飘向TA的文具盒。直到TA把东西完好无损地还回来，你才把心放回肚子里。' },
+      { text: '有点舍不得，委婉地拒绝了', hint: '毅力↑ 心情↑ 朋友好感↓', effects: { will: 1, mood: 1, friendRel: -2 }, result: '你说“我自己还要用”。{friend}“哦”了一声，转头去找别人借了。东西还在你手里，你却莫名其妙地高兴不起来。' },
+      { text: '提议：“那我们换着用两天？”', hint: '情商↑ 朋友好感↑ 魅力↑ 压力↑', effects: { eq: 1, friendRel: 2, charm: 1, stress: 1 }, result: '{friend}眼睛一亮：“好啊！”你们交换了各自的宝贝，彼此都新鲜了两天。只是用别人的东西总归不顺手，你写作业都格外小心。' }
+    ]
+  },
+  {
+    id: 'sudden_friend_break', type: 'sudden', subtype: 'friend', needsFriend: true, needRelation: 35,
+    title: '朋友不小心弄坏了你的东西', icon: '💔', weight: 8, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '“啪”的一声，你心爱的东西被{friend}碰掉在地上，摔成了两半。{friend}愣在原地，脸一下子白了：“我、我不是故意的……”',
+    choices: [
+      { text: '深吸一口气：“没事，粘一粘还能用。”', hint: '朋友好感↑↑ 情商↑ 心情↓ 压力↑', effects: { friendRel: 3, eq: 1, mood: -2, stress: 1 }, result: '你蹲下去把碎片一点点捡起来，心里疼得直抽抽。{friend}在一旁手足无措地帮你递胶水，小声说了三遍对不起。东西裂了道缝，但你们的关系没裂。' },
+      { text: '忍不住冲TA发了火', hint: '心情↑ 压力↓ 朋友好感↓↓ 毅力↓', effects: { mood: 1, stress: -1, friendRel: -4, will: -1 }, result: '你把憋着的火全吼了出来。{friend}眼圈红了，转身就走。气是出了，可回到座位上，你看着摔坏的东西，又后悔又难受。' },
+      { text: '和TA一起蹲下来把它修好', hint: '情商↑↑ 朋友好感↑ 毅力↑ 心情↓', effects: { eq: 2, friendRel: 2, will: 1, mood: -1 }, result: '你们俩头碰着头研究了半天，用胶带、用胶水，终于把它重新拼了起来，虽然有一道丑丑的疤。{friend}长舒一口气：“以后我赔你一个新的。”你笑了笑：“不用，这样也挺特别。”' }
+    ]
+  },
+  {
+    id: 'sudden_friend_club', type: 'sudden', subtype: 'friend', needsFriend: true, needRelation: 40,
+    title: '朋友拉你参加兴趣小组', icon: '🧩', weight: 8, minGrade: 2, maxGrade: 6, valence: 0,
+    desc: '{friend}兴冲冲地跑过来：“学校新开了一个兴趣小组，每周活动一次，我已经报名了，你也一起来吧！”',
+    choices: [
+      { text: '跟着去看看，当场就报了名', hint: '魅力↑ 心情↑ 朋友好感↑ 学业↓ 压力↑', effects: { charm: 1, mood: 2, friendRel: 2, knowledge: -1, stress: 1 }, result: '小组里全是新鲜玩意儿，你和{friend}忙得不亦乐乎。只是活动占掉了写作业的时间，回家还得补，但你一点都不后悔。' },
+      { text: '先去看看，不急着报名', hint: '情商↑ 智力↑ 朋友好感↑ 心情↓', effects: { eq: 1, intel: 1, friendRel: 1, mood: -1 }, result: '你在门口看了一会儿，觉得还有点意思，又有点拿不准。{friend}催了你两次你都没松口，TA有点扫兴：“那你想好了再说吧。”' },
+      { text: '摇头：“我还得写作业呢。”', hint: '学业↑ 毅力↑ 压力↓ 朋友好感↓', effects: { knowledge: 2, will: 1, stress: -1, friendRel: -1 }, result: '你回到座位把作业一口气写完，还预习了明天的课。{friend}出发去活动时经过你桌边，脚步顿了一下，没再说什么。' }
+    ]
+  },
+  {
+    id: 'sudden_friend_ignore', type: 'sudden', subtype: 'friend', needsFriend: true, needRelation: 45,
+    title: '好朋友最近不太理你', icon: '🌧️', weight: 6, minGrade: 2, maxGrade: 6, valence: -1,
+    desc: '这几天{friend}课间总跟别的同学凑在一起，你喊TA，TA也只是随口应了一声。你心里有点不是滋味。',
+    choices: [
+      { text: '直接问TA：“你最近怎么不理我了？”', hint: '看情商：聊开了情谊更深 ｜ 没聊好更尴尬', gamble: { stat: 'eq', base: 0.5, span: 0.015, success: { effects: { friendRel: 4, eq: 1, mood: 3, stress: -1 }, result: '{friend}愣了一下，挠挠头：“我哪有！就是最近在跟TA们做一个手工，忘了叫你……”说着就把你拉进了他们的小圈子。话说开了，心里的疙瘩一下子没了。' }, fail: { effects: { friendRel: -2, mood: -3, stress: 2 }, result: '你语气有点冲，{friend}也来了脾气：“你怎么这么想我？”两个人不欢而散。你回到座位上，越想越委屈。' } } },
+      { text: '假装不在乎，找别人玩去', hint: '毅力↑ 心情↑ 朋友好感↓', effects: { will: 1, mood: 1, friendRel: -2 }, result: '你故意和别人玩得很开心，余光却一直瞟着{friend}那边。TA好像也看见了，两个人就这么别扭了好几天。' },
+      { text: '找个机会，约TA周末一起出去玩', hint: '朋友好感↑ 情商↑ 心情↓ 学业↓', effects: { friendRel: 2, eq: 1, mood: -1, knowledge: -1 }, result: '你鼓起勇气递了张纸条：“周末去公园吗？”{friend}很快回了个“好呀”。原来只是自己想多了——但这个弯，绕得你一整天都没心思学习。' }
+    ]
+  },
+
+  /* ---------- 家人突然发生的事（一次性） ---------- */
+  {
+    id: 'sudden_family_pickup', type: 'sudden', subtype: 'family', title: '家人突然来接你放学', icon: '🚲', weight: 11, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '放学铃响，你背起书包往校门口走。往常都是自己回家，今天却看见{parent}在校门口冲你使劲招手，手里还拎着一袋热乎乎的烤红薯。',
+    choices: [
+      { text: '跑过去，一路挽着胳膊聊回家', hint: '家人亲密↑↑ 心情↑↑ 压力↓ 毅力↓', effects: { familyRel: 4, mood: 4, stress: -2, will: -1 }, result: '一路走一路说，连校门口那只流浪狗的事都讲了一遍。到家时烤红薯还热着，你掰了一半给{parent}，被笑着塞了回来。' },
+      { text: '先问：“今天怎么有空来接我？”', hint: '情商↑ 家人亲密↑↑ 心情↑ 压力↑', effects: { eq: 1, familyRel: 3, mood: 2, stress: 1 }, result: '原来今天厂里/单位提前放了假。TA顺势问起你最近的功课和成绩，你一边吃红薯一边答，心里忽然多了一点“要争气”的压力。' },
+      { text: '让TA先回去，自己还想和同学再玩一会儿', hint: '心情↑ 毅力↑ 家人亲密↓', effects: { mood: 2, will: 1, familyRel: -2 }, result: '{parent}把烤红薯塞进你怀里，站在原地看你跑远，又站了一会儿才转身。你和同学玩得很开心，回到家时，桌上的菜已经热过两遍了。' }
+    ]
+  },
+  {
+    id: 'sudden_family_trip', type: 'sudden', subtype: 'family', title: '突然说走就走', icon: '🚗', weight: 9, minGrade: 1, maxGrade: 6, valence: 0,
+    when: (s) => s.familyRel >= 45,
+    desc: '周六一早，{parent}忽然把火一关：“今天不做饭了，咱们出去转转！”',
+    choices: [
+      { text: '去郊外爬山，出一身透汗', hint: '体质↑ 心情↑↑ 压力↓ 学业↓', effects: { body: 1, mood: 4, stress: -2, knowledge: -1 }, result: '你们爬到半山腰，风一吹，整座城都在脚下。回家路上你靠着车窗睡着了，作业？明天再说吧。' },
+      { text: '去游乐园，一直玩到天黑', hint: '心情↑↑↑ 魅力↑ 压力↓ 体质↓', effects: { mood: 5, charm: 1, stress: -2, body: -1 }, result: '过山车、海盗船、棉花糖，一个都没落下。排队排到腿软，嗓子喊到沙哑，可你笑得脸都酸了。' },
+      { text: '“我想在家先把作业写完。”', hint: '学业↑↑ 毅力↑ 家人亲密↓ 心情↓', effects: { knowledge: 4, will: 1, familyRel: -2, mood: -2 }, result: '门轻轻带上，家里一下子安静了。你把作业写得整整齐齐，可写完抬头，看见窗外的大太阳，还是有点后悔。' }
+    ]
+  },
+  {
+    id: 'sudden_family_guest', type: 'sudden', subtype: 'family', title: '亲戚突然来做客', icon: '🍵', weight: 9, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '门铃响了，是亲戚们带着小表弟突然来串门。客厅一下子热闹起来，{parent}在厨房忙得团团转。',
+    choices: [
+      { text: '大大方方打招呼，帮忙端茶倒水', hint: '魅力↑↑ 情商↑ 家人亲密↑ 压力↑', effects: { charm: 2, eq: 1, familyRel: 2, stress: 1 }, result: '亲戚们直夸你嘴甜懂事。你被拉着问了一路的学习成绩，笑得脸都僵了，但{parent}悄悄冲你竖了个大拇指。' },
+      { text: '被夸的时候，主动表演一个小才艺', hint: '魅力↑↑↑ 心情↑ 压力↑↑ 毅力↓', effects: { charm: 3, mood: 2, stress: 2, will: -1 }, result: '你背了首古诗/唱了首歌，满屋子人拍手叫好。那一刻你确实有点飘，可被起哄着又来了两段，练了一周的“绝活”全抖落出去了。' },
+      { text: '躲进厨房，给{parent}打下手', hint: '家人亲密↑↑ 毅力↑ 心情↑ 学业↓ 压力↑', effects: { familyRel: 3, will: 1, mood: 1, stress: 1, knowledge: -1 }, result: '你择菜、摆碗筷、端盘子，忙得脚不沾地。{parent}一边炒菜一边念叨“还是自己的孩子贴心”，你心里甜滋滋的，就是作业又得往后拖了。' }
+    ]
+  },
+  {
+    id: 'sudden_family_letter', type: 'sudden', subtype: 'family', title: '远方寄来的包裹', icon: '📦', weight: 8, minGrade: 1, maxGrade: 6, valence: 1, auto: true,
+    when: (s) => s.family.remote || s.familyRel >= 45,
+    desc: '邮递员送来一个沉甸甸的包裹，寄件人那一栏写着熟悉的名字。拆开一看，是家乡的土特产，还有一张歪歪扭扭写着“想你了”的纸条。',
+    effects: { familyRel: 4, mood: 5, stress: -2 },
+    result: '你抱着那袋土特产，闻着熟悉的味道，鼻尖有点酸。原来隔着那么远，还是有人一直惦记着你。'
+  },
+  {
+    id: 'sudden_family_cook', type: 'sudden', subtype: 'family', title: '今天有你最爱吃的', icon: '🍲', weight: 8, minGrade: 1, maxGrade: 6, valence: 1, auto: true,
+    when: (s) => s.familyRel >= 50,
+    desc: '还没进门就闻到了香味——今天晚饭，桌上摆着满满一盘你最爱的菜。',
+    effects: { familyRel: 3, mood: 4, stress: -2 },
+    result: '大人把盘子往你面前推了推：“多吃点，看你最近都瘦了。”你埋头扒饭，嘴里的菜比平时香了一倍。'
+  },
+  {
+    id: 'sudden_family_rain', type: 'sudden', subtype: 'family', title: '暴雨里的一把伞', icon: '☔', weight: 8, minGrade: 1, maxGrade: 6, valence: 1, auto: true,
+    when: (s) => s.familyRel >= 55,
+    desc: '放学时天像漏了个洞，雨点砸在地上啪啪响。你正发愁怎么回家，就看见{parent}举着一把大伞，裤脚全湿了，在校门口张望。',
+    effects: { familyRel: 4, mood: 4, stress: -1 },
+    result: '伞大半边都倾向你这边。你走着走着才发现，{parent}的半个肩膀早就湿透了，却还笑着说：“没事，回家擦擦就好。”'
+  },
+  {
+    id: 'sudden_family_sick', type: 'sudden', subtype: 'family', title: '家人感冒病倒了', icon: '🤧', weight: 7, minGrade: 2, maxGrade: 6, valence: 0,
+    when: (s) => s.familyRel >= 45,
+    desc: '{parent}感冒了，躺在床上昏昏沉沉，晚饭还没有着落。屋子里静悄悄的，只有偶尔的咳嗽声。',
+    choices: [
+      { text: '学着煮了一锅白粥', hint: '家人亲密↑↑ 毅力↑ 学业↓ 压力↑', effects: { familyRel: 4, will: 1, knowledge: -1, stress: 1 }, result: '粥有点稀，还差点糊了锅，但端到床前时，{parent}撑起身子喝了两口，哑着嗓子说：“我们家孩子长大了。”' },
+      { text: '把碗洗了、地扫了，让家里干净一点', hint: '家人亲密↑↑ 体质↑ 毅力↑ 心情↓ 压力↑', effects: { familyRel: 3, body: 1, will: 1, mood: -1, stress: 1 }, result: '你笨手笨脚地收拾完厨房，出了一身汗。腰有点酸，可看着亮堂堂的屋子，心里还挺踏实。' },
+      { text: '给TA讲个笑话，让TA开心一点', hint: '心情↑ 家人亲密↑ 情商↑ 学业↓', effects: { mood: 2, familyRel: 2, eq: 1, knowledge: -1 }, result: '你讲了个自己都觉得冷的笑话，{parent}还是笑出了声，笑完又咳了两下：“别逗我了……不过，好多了。”' }
+    ]
+  },
+  {
+    id: 'sudden_family_tension', type: 'sudden', subtype: 'family', title: '客厅里的低声争执', icon: '🌫️', weight: 7, minGrade: 2, maxGrade: 6, valence: -1,
+    when: (s) => s.family.harmony < 72 || s.stats.stress >= 55,
+    desc: '晚上，客厅里传来压低声音的争执：“这个月开销又超了……”“孩子的补习费你倒是想想办法啊。”你假装在写作业，一个字也写不进去。',
+    choices: [
+      { text: '悄悄把台灯调暗，假装没听见', hint: '学业↑ 心情↓ 压力↑ 毅力↑', effects: { knowledge: 2, mood: -2, stress: 2, will: 1 }, result: '你把耳朵捂上，硬是把两道题做了出来。可那些压低的声音还是往耳朵里钻，你在草稿纸上画了一团乱七八糟的线。' },
+      { text: '走出去，给两人各倒了一杯水', hint: '情商↑ 家人亲密↑ 心情↓ 压力↑', effects: { eq: 1, familyRel: 2, mood: -1, stress: 1 }, result: '你端着两杯水站在客厅门口，两个人一下子都不说话了。大人接过水，有点不好意思地咳嗽了一声：“没事，大人的事。”那天晚上，客厅很久都没再吵。' },
+      { text: '戴上耳机，把作业写得飞快', hint: '学业↑↑ 压力↑ 家人亲密↓ 情商↓', effects: { knowledge: 3, stress: 2, familyRel: -1, eq: -1 }, result: '你把音量开到最大，一门心思扑在作业上，做得又快又对。可等摘下耳机，发现客厅早就安静了，心里的那点闷却还在。' }
+    ]
+  },
+
+  /* ---------- 自己 / 学校突然发生的（一次性） ---------- */
+  {
+    id: 'sudden_school_rain', type: 'sudden', subtype: 'school', title: '放学突然下大雨', icon: '🌧️', weight: 9, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '下午最后一节课，天忽然黑了下来。放学铃响时，大雨哗哗地下，你这才发现——伞忘在家里了。',
+    choices: [
+      { text: '把书包顶在头上，冲进雨里跑回家', hint: '毅力↑ 体质↓ 心情↑ 压力↑', effects: { will: 1, body: -1, mood: 1, stress: 1 }, result: '你一路狂奔，水花溅得裤腿全湿。到家时像只落汤鸡，还打了个响亮的喷嚏。回家挨了一顿念叨，但那种迎着雨跑的感觉，居然挺爽。' },
+      { text: '在走廊上等雨小一点，顺便把作业写了', hint: '学业↑ 毅力↑ 心情↓ 压力↓', effects: { knowledge: 2, will: 1, mood: -1, stress: -1 }, result: '你趴在窗台上写作业，雨点敲着玻璃。等雨小下来，作业也写完了大半。就是看着同学一个个被接走，心里有点空落落的。' },
+      { text: '和同学挤一把伞，一起走到公交站', hint: '情商↑ 魅力↑ 心情↑ 学业↓', effects: { eq: 1, charm: 1, mood: 2, knowledge: -1 }, result: '两个人挤在一把小伞下，肩膀全湿了，却一路笑个不停。原来雨天的放学路，也能这么好玩。' }
+    ]
+  },
+  {
+    id: 'sudden_found_wallet', type: 'sudden', subtype: 'self', title: '路上捡到一个钱包', icon: '👛', weight: 8, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '放学路上，你在墙根下踢到一个鼓鼓的钱包，打开一看，里面有好几张零钱和一张借书卡。四周一个人也没有。',
+    choices: [
+      { text: '在原地等失主回来找', hint: '魅力↑↑ 毅力↑ 心情↑ 学业↓ 压力↑', effects: { charm: 2, will: 1, mood: 2, knowledge: -1, stress: 1 }, result: '你在墙根下站了快一个小时，腿都酸了，终于等来一个满头大汗的阿姨。她连声道谢，还非要去小卖部给你买瓶汽水。作业是没时间写了，但回家路上你脚步很轻。' },
+      { text: '交给学校门口的保安叔叔', hint: '魅力↑ 家人亲密↑ 毅力↑ 心情↓', effects: { charm: 1, familyRel: 2, will: 1, mood: -1 }, result: '保安叔叔记下了你的名字。第二天，失主找到学校来表扬你，老师在班上念了你的名字。只是你心里偷偷想过那几张零钱能买什么，有点小失落。' },
+      { text: '揣进兜里，快步走开', hint: '零花钱↑ 心情↑ 压力↑↑ 魅力↓ 毅力↓', effects: { mood: 1, stress: 2, charm: -1, will: -1 }, meta: { pocketBonus: 4 }, result: '你揣着钱包一路小跑回家，用里面的零钱买了一包零食。可吃着吃着，总觉得背后有人看着你——那包零食，一点都不香。' }
+    ]
+  },
+
+  /* ---------- 连续事件 1：路边的小猫（3 步） ---------- */
+  {
+    id: 'sudden_pet1', type: 'sudden', subtype: 'self', chainId: 'chain_pet', chainStep: 1,
+    title: '路边的小猫', icon: '🐱', weight: 7, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '放学路上，一只瘦得能看见肋骨的小猫从墙根探出头，冲你“喵”了一声，然后一直跟在你脚边走了两条街。',
+    choices: [
+      { text: '把书包里的饼干掰一半给它', hint: '心情↑ 情商↑ 压力↓', effects: { mood: 3, eq: 1, stress: -1 }, chain: { id: 'chain_pet', step: 2 }, result: '小猫狼吞虎咽，吃完还舔了舔你的手指。它抬头看了你一眼，好像记住你了。' },
+      { text: '蹲下来摸摸它，想把它带回家', hint: '心情↑↑ 毅力↑ 压力↑', effects: { mood: 4, will: 1, stress: 2 }, chain: { id: 'chain_pet', step: 2 }, result: '你把它抱起来，小家伙在你怀里缩成一团，暖乎乎的。可回家怎么跟大人说呢？你一路都在想这个问题。' },
+      { text: '硬着心肠快步走开', hint: '毅力↑ 心情↓', effects: { will: 1, mood: -1 }, result: '你走出很远，还是忍不住回头看了一眼。它还蹲在原地，越来越小。' }
+    ]
+  },
+  {
+    id: 'sudden_pet2', type: 'sudden', subtype: 'self', chainId: 'chain_pet', chainStep: 2,
+    title: '小猫又来了', icon: '🐾', weight: 7, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '第二天放学，你刚走到楼下，一团毛茸茸的东西就蹿了出来，蹭着你的裤腿打转——是昨天那只小猫。它仰着头，眼巴巴地看着你。',
+    choices: [
+      { text: '跟{parent}认真谈谈：“我想照顾它，用我的零花钱买猫粮。”', hint: '毅力↑ 家人亲密↑ 心情↑ 压力↑', effects: { will: 1, familyRel: 1, mood: 3, stress: 1 }, chain: { id: 'chain_pet', step: 3 }, result: '你一口气说了好多，从“我会自己喂”说到“保证不影响学习”。{parent}被你说得又气又笑：“行吧，先养着，表现不好就送人。”' },
+      { text: '给它搭个小窝，每天带点吃的下来', hint: '情商↑ 体质↑ 心情↑ 学业↓', effects: { eq: 1, body: 1, mood: 2, knowledge: -1 }, chain: { id: 'chain_pet', step: 3 }, result: '你找来一个纸箱，垫上旧毛衣，放在车棚的角落。每天放学先去看它一眼，连作业都差点忘了写。' },
+      { text: '狠狠心，把它托付给愿意养它的邻居', hint: '情商↑ 毅力↑ 心情↓ 压力↓', effects: { eq: 1, will: 1, mood: -2, stress: -1 }, result: '邻居阿姨爽快地答应了。小猫被抱走时还回头看了你一眼。你心里空落落的，但也知道，它会过得比跟着你好。' }
+    ]
+  },
+  {
+    id: 'sudden_pet3', type: 'sudden', subtype: 'self', chainId: 'chain_pet', chainStep: 3,
+    title: '它认家了', icon: '🏠', weight: 7, minGrade: 1, maxGrade: 6, valence: 1,
+    desc: '一周过去，那只小猫已经能一眼认出你的脚步声，老远就迎上来。今天，连{parent}都蹲下来挠了挠它的下巴：“这小家伙，还真挺乖。”',
+    choices: [
+      { text: '给它起个名字，正式成为家里的一员', hint: '心情↑↑ 家人亲密↑ 毅力↑ 压力↓', effects: { mood: 5, familyRel: 2, will: 1, stress: -2 }, chain: { id: 'chain_pet', step: 0 }, result: '你给它取了个名字，它好像听懂了似的“喵”了一声。从今天起，它也是这个家的一员了。' },
+      { text: '教它握手、转圈，当个“小教练”', hint: '情商↑ 魅力↑ 心情↑ 毅力↑ 学业↓', effects: { eq: 1, charm: 1, mood: 3, will: 1, knowledge: -1 }, chain: { id: 'chain_pet', step: 0 }, result: '你每天用一点猫粮当奖励，练了整整一周，它居然真的学会了握爪。你得意地到处表演，连作业都忘了写。' }
+    ]
+  },
+
+  /* ---------- 连续事件 2：新来的转学生（3 步） ---------- */
+  {
+    id: 'sudden_newkid1', type: 'sudden', subtype: 'school', chainId: 'chain_newkid', chainStep: 1,
+    title: '新来的转学生', icon: '🎒', weight: 7, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '第二节下课，班主任领进来一个陌生面孔：“这是新转来的同学，以后就是咱们班的一员了。谁愿意带 TA 熟悉一下学校？”教室里安静了一秒，大家都在东张西望。',
+    choices: [
+      { text: '第一个举手：“我来！”', hint: '魅力↑↑ 情商↑ 压力↑', effects: { charm: 2, eq: 1, stress: 1 }, chain: { id: 'chain_newkid', step: 2 }, result: '全班的目光一下子聚到你身上。新同学有点惊讶地看着你，坐下后小声说了句“谢谢”。你莫名觉得挺直了腰。' },
+      { text: '下课后主动走过去跟 TA 搭话', hint: '情商↑ 心情↑ 学业↓', effects: { eq: 1, mood: 2, knowledge: -1 }, chain: { id: 'chain_newkid', step: 2 }, result: '课间你凑过去问了 TA 的名字，发现你们居然喜欢同一部动画片。就是聊得太投入，上课铃响了才想起来作业本还没发下去。' },
+      { text: '低头假装看书，等别人去', hint: '学业↑ 毅力↑ 魅力↓ 心情↓', effects: { knowledge: 2, will: 1, charm: -1, mood: -1 }, result: '你盯着书页，耳朵却一直听着那边的动静。后来是班长举了手。你悄悄松了口气，又有点说不上来的失落。' }
+    ]
+  },
+  {
+    id: 'sudden_newkid2', type: 'sudden', subtype: 'school', chainId: 'chain_newkid', chainStep: 2,
+    title: '带 TA 逛逛学校', icon: '🗺️', weight: 7, minGrade: 1, maxGrade: 6, valence: 0,
+    desc: '新同学还认不清路，课间站在走廊上有点手足无措，手里攥着一张课程表看来看去。',
+    choices: [
+      { text: '带 TA 把操场、图书室、厕所都认一遍', hint: '情商↑↑ 魅力↑ 心情↑ 学业↓', effects: { eq: 2, charm: 1, mood: 2, knowledge: -1 }, result: '你像个称职的小导游，连哪棵树下最凉快都介绍了一遍。新同学跟在你后面，脸上的局促慢慢没了。就是课间光顾着逛，作业本又没来得及整理。' },
+      { text: '把各科老师的脾气和作业要求讲给 TA 听', hint: '学业↑ 情商↑ 魅力↑ 压力↓', effects: { knowledge: 2, eq: 1, charm: 1, stress: -1 }, result: '“数学老师抽查作业最严，语文老师喜欢上课举手的人……”你一口气说了十分钟。新同学掏出小本子记得认认真真，你忽然觉得自己像个“前辈”，心里美滋滋的。' },
+      { text: '顺手把 TA 的作业本一起交了，别的没管', hint: '心情↑ 学业↑ 情商↓', effects: { mood: 1, knowledge: 1, eq: -1 }, result: '你顺口帮 TA 带了句交作业，然后就忙自己的去了。新同学自己摸索了半天，走错了两间教室，回来时看你的眼神有点疏远。' }
+    ]
+  },
+  {
+    id: 'sudden_newkid3', type: 'sudden', subtype: 'school', chainId: 'chain_newkid', chainStep: 3,
+    title: '新同学想和你做朋友', icon: '🤝', weight: 7, minGrade: 1, maxGrade: 6, valence: 1,
+    desc: '放学时，新同学磨磨蹭蹭走到你桌边，把一个小礼物放在你桌上：“这几天多亏你……我能和你做朋友吗？”',
+    choices: [
+      { text: '用力点头：“当然可以！”', hint: '魅力↑ 心情↑↑ 多一位朋友', effects: { charm: 1, mood: 4 }, chain: { id: 'chain_newkid', step: 0 }, meta: { addFriend: '转学来的新同桌' }, result: '新同学一下子笑开了花。从这天起，班里多了一个总爱跟在你后面的人。' },
+      { text: '有点不好意思：“那……你先帮我讲讲这道题？”', hint: '学业↑ 情商↑ 多一位朋友', effects: { knowledge: 2, eq: 1 }, chain: { id: 'chain_newkid', step: 0 }, meta: { addFriend: '转学来的新同学' }, result: '新同学愣了一下，随即也笑了：“这个我在行！”两个人凑在课桌前算了起来，算完题，也就算成了朋友。' },
+      { text: '犹豫了一下：“我们……先做普通同学吧。”', hint: '毅力↑ 情商↑ 心情↓ 魅力↓', effects: { will: 1, eq: 1, mood: -1, charm: -1 }, chain: { id: 'chain_newkid', step: 0 }, result: '新同学眼里的光暗了一下，还是把礼物往你桌上一放，小声说了句“没关系”。你看着那个小礼物，心里有点不是滋味。' }
+    ]
+  },
+
+  /* ---------- 连续事件 3：运动会（3 步） ---------- */
+  {
+    id: 'sudden_sports1', type: 'sudden', subtype: 'school', chainId: 'chain_sports', chainStep: 1,
+    title: '运动会要来了', icon: '🏅', weight: 7, minGrade: 2, maxGrade: 6, valence: 0,
+    when: (s) => s.week <= 6,
+    desc: '体育老师在班上宣布：下周开运动会，这周五之前报名。教室里一下子炸开了锅，有人已经开始比划跳远，有人悄悄往后缩。',
+    choices: [
+      { text: '报个短跑，冲一把', hint: '毅力↑ 心情↑ 压力↑', effects: { will: 1, mood: 2, stress: 1 }, chain: { id: 'chain_sports', step: 2 }, result: '你在报名表上写下自己的名字，心跳有点快。接下来的几天，你总忍不住去操场上跑两圈。' },
+      { text: '报个跳远，试试看', hint: '体质↑ 心情↑ 学业↓', effects: { body: 1, mood: 2, knowledge: -1 }, chain: { id: 'chain_sports', step: 2 }, result: '沙坑边围了不少人，你试着跳了几次，摔得满身是沙子，却越跳越上瘾。就是上课时脑子里还在琢磨助跑的步子。' },
+      { text: '不报名，安心当啦啦队', hint: '心情↑ 压力↓ 魅力↓', effects: { mood: 2, stress: -1, charm: -1 }, result: '你决定在场边喊加油。看着大家热火朝天地练，你觉得自己好像错过了点什么。' }
+    ]
+  },
+  {
+    id: 'sudden_sports2', type: 'sudden', subtype: 'school', chainId: 'chain_sports', chainStep: 2,
+    title: '赛前特训', icon: '🏃', weight: 7, minGrade: 2, maxGrade: 6, valence: 0,
+    desc: '离运动会还有几天。放学后的操场空着一大半，你的项目还没练熟——腿有点酸，作业也还没写。',
+    choices: [
+      { text: '每天留下来练到天黑', hint: '体质↑↑ 毅力↑ 学业↓ 压力↑', effects: { body: 2, will: 1, knowledge: -2, stress: 1 }, chain: { id: 'chain_sports', step: 3 }, result: '你一遍一遍地起跑、腾空、落地，汗把校服都浸透了。动作越来越顺，只是晚上写作业时困得直点头。' },
+      { text: '练一会儿就回家，作业别落下', hint: '体质↑ 学业↑ 压力↓ 毅力↓', effects: { body: 1, knowledge: 1, stress: -1, will: -1 }, chain: { id: 'chain_sports', step: 3 }, result: '你练了半小时就收工，回家把作业写得整整齐齐。练得不算多，但心里踏实，就是那股狠劲差了点。' },
+      { text: '算了，比赛那天随缘发挥', hint: '心情↑ 压力↓ 毅力↓', effects: { mood: 2, stress: -1, will: -1 }, chain: { id: 'chain_sports', step: 3 }, result: '你把训练的事抛在脑后，每天照常玩、照常写作业。比赛那天会怎么样，就交给临场吧。' }
+    ]
+  },
+  {
+    id: 'sudden_sports3', type: 'sudden', subtype: 'school', chainId: 'chain_sports', chainStep: 3,
+    title: '运动会当天', icon: '🏆', weight: 7, minGrade: 2, maxGrade: 6, valence: 0,
+    desc: '操场上彩旗飘飘，广播里念着各班的加油稿。轮到你上场了，看台上黑压压坐满了人，你的心怦怦直跳。',
+    choices: [
+      { text: '深吸一口气，站上起跑线', hint: '看体质：赢了拿名次 ｜ 失手也不丢人', gamble: { stat: 'body', base: 0.5, span: 0.014, success: { effects: { body: 1, charm: 2, will: 1, mood: 4, stress: -1 }, result: '哨声一响，你什么都听不见了，只顾着往前冲。冲过终点时整个人都在喘，班里同学却全跳了起来喊你的名字——你拿了个好名次！', chain: { id: 'chain_sports', step: 0 } }, fail: { effects: { body: 1, will: 1, mood: -2, stress: 1, charm: -1 }, result: '你拼尽了全力，可还是差了那么一点。坐在地上直喘气的时候，同学们围过来递水：“没事，你跑得真拼！”你红着脸笑了。', chain: { id: 'chain_sports', step: 0 } } } },
+      { text: '重在参与，稳稳地完成就好', hint: '体质↑ 毅力↑ 心情↑ 压力↓ 魅力↓', effects: { body: 1, will: 1, mood: 2, stress: -1, charm: -1 }, chain: { id: 'chain_sports', step: 0 }, result: '你没有去争名次，只是把动作稳稳当当地做完。掌声不算最响的，但你一点也不失落——能站上去，就已经赢过了以前的自己。' }
+    ]
+  }
+];
+
+/* ---------- 自己的生日（每学年一次，到生日那周强制触发） ---------- */
+const BIRTHDAY_SELF_EVENT = {
+  id: 'birthday_self', type: 'sudden', subtype: 'self', birthdayOnly: true, kindLabel: '生日', kindIcon: '🎂',
+  title: '生日快乐！', icon: '🎂', valence: 1,
+  desc: '今天是你的生日（{bmonth}月{bday}日）。早上醒来，餐桌上多了一碗卧着荷包蛋的长寿面，{parent}冲你眨眨眼：“又长大一岁啦。”',
+  choices: [
+    { text: '请好朋友来家里开个小派对', hint: '心情↑↑ 魅力↑ 朋友好感↑ 家人亲密↑ 压力↑', effects: { mood: 5, charm: 1, familyRel: 1, stress: 1 }, meta: { friendBonus: 2 }, result: '蛋糕不大，气球是大家一起吹的，吵吵闹闹一直到傍晚。来的人不算多，可都是平时真把你放在心上的那几个。' },
+    { text: '和家人一起切蛋糕、许个愿', hint: '家人亲密↑↑ 心情↑ 压力↓ 毅力↓', effects: { familyRel: 4, mood: 4, stress: -2, will: -1 }, result: '你闭上眼睛许了个愿，吹灭蜡烛。大人们拍着手，有人眼眶有点红：“一转眼都这么高了。”你不知道愿望会不会实现，但这一刻，心里是满满的。' },
+    { text: '收下长辈给的红包，自己去挑个小礼物', hint: '零花钱↑ 心情↑ 毅力↑ 学业↓', effects: { mood: 3, will: 1, knowledge: -1 }, meta: { pocketBonus: 5 }, result: '你攥着还带着体温的红包，盘算着要去小卖部/书店挑点什么。盘算本身就足够让人开心，只是盘算了一晚上，作业又拖到了很晚。' }
+  ]
+};
+
+const EVENTS = [...STUDY_EVENTS, ...FRIEND_EVENTS, ...FAMILY_EVENTS, ...PLACE_EVENTS, ...FAMILY_EVENTS_2, ...FRIEND_EVENTS_2, ...HOBBY_EVENTS, ...SUDDEN_EVENTS, BIRTHDAY_SELF_EVENT];

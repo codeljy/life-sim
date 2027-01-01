@@ -9,6 +9,8 @@ const ACTION_META = {
   place:  { label: '场所', icon: '🗺️', color: '#c28727', soft: '#f9ecd0', cost: null },
   hobby:  { label: '爱好', icon: '🎨', color: '#b06a8a', soft: '#f6e6ee', cost: 2 },
   shop:   { label: '零花钱', icon: '🪙', color: '#c28727', soft: '#f9ecd0', cost: 0 },
+  sudden: { label: '突发事件', icon: '⚡', color: '#c25e33', soft: '#fbe6d8', cost: 0 },
+  gift:   { label: '礼物', icon: '🎁', color: '#b0567a', soft: '#f7e3ec', cost: 0 },
   milestone: { label: '里程碑', icon: '🎒', color: '#4b4339', soft: '#efe6d5', cost: 0 }
 };
 
@@ -19,7 +21,7 @@ const SAVE_KEY = 'life-sim-demo-save-v1';
 
 /* 页面显示的版本号（开始页底栏 / 游戏页页脚 / 毕业页都会显示）。
    发版规则：每次改动游戏文件，这里与 sw.js 的 CACHE_VERSION 一起递增，日期改成当天。 */
-const APP_VERSION = 'v8';
+const APP_VERSION = 'v9';
 const APP_BUILD = '2027-01-01';
 
 const NAMES = ['小满', '念念', '一诺', '安安', '小宇', '朵朵', '阿哲', '果果', '可可', '小北', '糖糖', '阳阳', '米粒', '团子', '阿禾', '小野', '乐乐', '辰辰', '桃子', '小鹿', '阿饼', '啾啾', '木木', '星星'];
@@ -233,3 +235,34 @@ const INDUSTRIES = [
 
 /* 性别（朋友/角色用；小学阶段只体现为「好朋友」，长大后才有更多可能） */
 const GENDERS = ['男', '女'];
+
+/* ==========================================================================
+   生活系统 2.1：生日与送礼
+   - 每个角色（自己 / 朋友 / 爸妈）都有生日：{ month, day, week }，week 是每学年的第几周
+   - 送礼花零花钱：普通 +好感，赶上对方生日那周 ×2；每人每周只能送一次
+   ========================================================================== */
+const GIFTS = [
+  { id: 'gift_card',   name: '手绘贺卡',   icon: '💌', price: 3,  rel: 2,
+    desc: '自己画一张贺卡，写上想说的话。便宜，但心意不便宜。' },
+  { id: 'gift_sticker', name: '贴纸盲袋',  icon: '✨', price: 5,  rel: 3,
+    desc: '小卖部新到的贴纸盲袋，拆开才知道里面是什么。' },
+  { id: 'gift_snack',  name: '零食大礼包', icon: '🍬', price: 10, rel: 5,
+    desc: '一袋塞得满满当当的零食，谁收到都会笑。' },
+  { id: 'gift_comic',  name: '漫画单行本', icon: '📖', price: 16, rel: 7,
+    desc: '攒了好久才舍得买的那本漫画，送给同样爱看的人。' },
+  { id: 'gift_model',  name: '拼装模型',   icon: '🤖', price: 26, rel: 10,
+    desc: '有点贵，但送出手时，对方眼睛会亮。' }
+];
+
+/* 生日 / 送礼说明（信息弹窗用） */
+const BIRTHDAY_INFO = {
+  title: '生日与送礼',
+  icon: '🎂',
+  desc: '每个人都有自己的生日（几月几日，对应每学年的第几周）。到了自己生日那周会触发「生日」事件；朋友 / 爸妈生日那周，送出的礼物效果翻倍。',
+  tips: [
+    '🎁 礼物在「我的朋友们」或「我的小家」里送，花零花钱，不耗体力',
+    '📅 每位朋友每周只能送一次礼物，家人每周一次——零花钱有限，送给谁要想想',
+    '🎂 生日当周送出的礼物，好感和心情收益 ×2',
+    '🎉 自己生日那周，朋友来不来、礼物多不多，看平时攒下的人缘'
+  ]
+};

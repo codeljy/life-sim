@@ -53,9 +53,9 @@ function closeModal() {
 function dismissModal() {
   if (!pending) { closeModal(); return; }
   const dismissable = ['chooser-friend', 'chooser-place', 'chooser-shop', 'chooser-hobby', 'chooser-talk', 'chooser-help',
-    'timeline', 'confirm', 'talk-result', 'help-result'].includes(pending.kind);
+    'chooser-gift', 'info', 'timeline', 'confirm', 'talk-result', 'help-result', 'gift-result'].includes(pending.kind);
   if (dismissable) {
-    const wasResult = pending.kind === 'talk-result' || pending.kind === 'help-result';
+    const wasResult = pending.kind === 'talk-result' || pending.kind === 'help-result' || pending.kind === 'gift-result';
     pending = null;
     closeModal();
     // 结果弹窗关闭后刷新主界面（数值/心愿/情绪已变）
@@ -114,9 +114,9 @@ function coreStatRow(k, value, cap, finalCap) {
   const talentNote = isTalent
     ? (fc != null ? ` · 天赋最终上限 ${fc}（${talentRank(fc)}）` : '')
     : ' · 每阶段上限人人相同，起跑线看家庭与性格';
-  const tip = `${m.label}：当前 ${fmtStat(value)} · 本学段上限 ${limit}${talentNote}${capped ? ' · 已到天赋上限' : ''}。${m.note || ''}`;
+  const tip = `${m.label}：当前 ${fmtStat(value)} · 本学段上限 ${limit}${talentNote}${capped ? ' · 已到天赋上限' : ''}。${m.note || ''}（点击看完整说明）`;
   // 进度条按 0–MAX_STAT（200）的真实刻度画；上限刻度随学段解锁往右跳
-  return `<div class="stat-row${capped ? ' talent-capped' : ''}" style="--c:${m.color};--csoft:${m.soft}">
+  return `<div class="stat-row tappable${capped ? ' talent-capped' : ''}" style="--c:${m.color};--csoft:${m.soft}" data-action="show-info" data-info="stat:${k}" role="button" tabindex="0" title="${tip}">
     <div class="stat-row-head"><span><i class="stat-ico">${m.icon}</i>${m.label}${capped ? '<small class="talent-tag">天赋上限</small>' : ''}</span><b title="${tip}">${fmtStat(value)}<small class="cap-of">/${limit}</small></b></div>
     <div class="bar stat-bar"><i style="width:${clamp(value / MAX_STAT * 100, 0, 100)}%"></i><span class="cap-mark" style="left:${clamp(limit / MAX_STAT * 100, 0, 100)}%" title="本学段上限 ${limit}"></span></div>
   </div>`;
@@ -126,7 +126,7 @@ function coreStatRow(k, value, cap, finalCap) {
 function lockedStatRow(k) {
   const m = STAT_META[k];
   const at = STAGE_NAMES[unlockStageFor(k)] || '大学';
-  return `<div class="stat-row locked" style="--c:${m.color};--csoft:${m.soft}" title="${m.note || ''}">
+  return `<div class="stat-row locked tappable" style="--c:${m.color};--csoft:${m.soft}" data-action="show-info" data-info="stat:${k}" role="button" tabindex="0" title="${m.note || ''}（点击看完整说明）">
     <div class="stat-row-head"><span><i class="stat-ico">${m.icon}</i>${m.label}</span><small class="lock-tag">🔒 ${at}后解锁</small></div>
     <div class="bar stat-bar"><i style="width:0%"></i></div>
   </div>`;
@@ -139,14 +139,14 @@ function abilityBlockHtml(useState) {
     return lockedStatRow(k);
   }).join('');
   return `<div class="ability-block">
-    <div class="ability-head">🧩 能力属性 · 长大后解锁 <small>大学：专业力 / 创造力 · 工作：手艺 / 经营力</small></div>
+    <div class="ability-head tappable" data-action="show-info" data-info="ability" role="button" tabindex="0" title="点击查看能力属性说明">🧩 能力属性 · 长大后解锁 <small>大学：专业力 / 创造力 · 工作：手艺 / 经营力</small></div>
     <div class="ability-grid">${rows}</div>
-    <div class="exp-note">🧭 行业经验（工作后积累）：IT / 医疗 / 教育 / 制造 / 餐饮 / 文创 / 商贸…</div>
+    <div class="exp-note tappable" data-action="show-info" data-info="ability" role="button" tabindex="0">🧭 行业经验（工作后积累）：IT / 医疗 / 教育 / 制造 / 餐饮 / 文创 / 商贸…</div>
   </div>`;
 }
 
 function knowledgeRow(value) {
-  return `<div class="stat-row knowledge" style="--c:#df6a4c;--csoft:#fbe7df">
+  return `<div class="stat-row knowledge tappable" style="--c:#df6a4c;--csoft:#fbe7df" data-action="show-info" data-info="knowledge" role="button" tabindex="0" title="点击查看学业规则">
     <div class="stat-row-head"><span><i class="stat-ico">📖</i>本学期学业</span><b>${value}<small style="font-size:10px;color:var(--ink-faint);font-weight:600"> /100</small></b></div>
     <div class="bar"><i style="width:${clamp(value, 0, 100)}%"></i></div>
   </div>`;
@@ -226,28 +226,28 @@ function renderBirth() {
 
       <div class="cert-grid">
         <section class="cert-family">
-          <div class="family-banner">
+          <div class="family-banner tappable" data-action="show-info" data-info="family" role="button" tabindex="0" title="点击查看家庭说明">
             <div class="family-icon" style="--fcolor:${fam.soft}">${fam.icon}</div>
             <div>
               <span class="tag">家庭背景</span>
               <h3>${fam.name}</h3>
             </div>
           </div>
-          <p class="family-desc">${fam.desc}</p>
+          <p class="family-desc tappable" data-action="show-info" data-info="family" role="button" tabindex="0">${fam.desc}</p>
           <div class="parent-card">
             <span>👪</span>
             <div><b>家庭成员</b><p>${fam.parentDesc}</p></div>
           </div>
-          <div class="parent-style-line">
+          <div class="parent-style-line tappable" data-action="show-info" data-info="style" role="button" tabindex="0" title="点击查看父母风格说明">
             <b>${ps.icon} 父母风格：${ps.name}</b><span>${ps.desc}</span>
             <small>每周零花钱约 <b>¥${allowWeek}</b> · 想要什么、心里难受时，诉说的结果会看父母风格与亲密度</small>
           </div>
-          <div class="home-item-line">🎒 家里本来就有的：${homeItems.length ? homeItems.map(i => `${i.icon} ${i.name}`).join(' · ') : '还没有什么像样的爱好工具'}</div>
+          <div class="home-item-line tappable" data-action="show-info" data-info="items" role="button" tabindex="0" title="点击查看物品说明">🎒 家里本来就有的：${homeItems.length ? homeItems.map(i => `${i.icon} ${i.name}`).join(' · ') : '还没有什么像样的爱好工具'}</div>
           <div class="family-metrics">
-            <div class="fm-row"><span>经济条件</span><div class="fm-dots">${econDots}</div><b>${ECONOMY_LABELS[fam.economy]}</b></div>
-            <div class="fm-row"><span>家庭氛围</span><div class="fm-bar"><i style="width:${fam.harmony}%"></i></div><b>${fam.harmony}</b></div>
-            <div class="fm-row"><span>父母期望</span><div class="fm-bar"><i style="width:${fam.expectation}%;background:var(--blue)"></i></div><b>${fam.expectation}</b></div>
-            <div class="fm-row"><span>初始亲密</span><div class="fm-bar"><i style="width:${b.familyRel}%;background:var(--green)"></i></div><b>${b.familyRel}</b></div>
+            <div class="fm-row tappable" data-action="show-info" data-info="family:economy" role="button" tabindex="0" title="点击查看经济条件说明"><span>经济条件</span><div class="fm-dots">${econDots}</div><b>${ECONOMY_LABELS[fam.economy]}</b></div>
+            <div class="fm-row tappable" data-action="show-info" data-info="family:harmony" role="button" tabindex="0" title="点击查看家庭氛围说明"><span>家庭氛围</span><div class="fm-bar"><i style="width:${fam.harmony}%"></i></div><b>${fam.harmony}</b></div>
+            <div class="fm-row tappable" data-action="show-info" data-info="family:expectation" role="button" tabindex="0" title="点击查看父母期望说明"><span>父母期望</span><div class="fm-bar"><i style="width:${fam.expectation}%;background:var(--blue)"></i></div><b>${fam.expectation}</b></div>
+            <div class="fm-row tappable" data-action="show-info" data-info="family:rel" role="button" tabindex="0" title="点击查看亲子亲密说明"><span>初始亲密</span><div class="fm-bar"><i style="width:${b.familyRel}%;background:var(--green)"></i></div><b>${b.familyRel}</b></div>
           </div>
         </section>
 
@@ -257,10 +257,10 @@ function renderBirth() {
             <div>
               <span class="tag">你的出厂设置</span>
               <h3>${b.name}</h3>
-              <div class="badge-row"><span class="personality-pill">${p.icon} ${p.name}</span></div>
+              <div class="badge-row"><button type="button" class="personality-pill info-btn" data-action="show-info" data-info="personality" title="点击查看性格说明">${p.icon} ${p.name}</button></div>
             </div>
           </div>
-          <p class="personality-desc">${p.desc}</p>
+          <p class="personality-desc tappable" data-action="show-info" data-info="personality" role="button" tabindex="0">${p.desc}</p>
           <div class="stat-list">${statRows}</div>
           ${abilityBlockHtml(false)}
           <p class="cap-hint">🌱 每条属性的上限不一样：智力 / 体质 / 魅力 的最终上限出生就定下了（上限越高，天赋越好），小学先解锁到 ${STAGE_CAPS[0]} 与天赋上限中较低的那个；情商 / 毅力没有天赋之说，每阶段上限人人相同，起跑线看家庭和性格。升入初中、高中、大学后上限逐级解锁（${STAGE_CAPS.slice(0, 4).join(' → ')} → ${STAGE_CAPS[4]}）；整条尺子到 ${MAX_STAT}，100 已是很优秀的成年人。</p>
@@ -270,14 +270,15 @@ function renderBirth() {
             <span>😮‍💨 初始压力 <b>${Math.round(b.stats.stress)}</b></span>
             <span>⚡ 每周体力 <b>${maxStamina}</b></span>
             <span>🪙 零花钱 <b>¥0</b>（每周 +¥${allowWeek}）</span>
+            <span>🎂 生日 <b>${birthdayText(b.birthday)}</b>（每学年第 ${b.birthday.week} 周）</span>
           </div>
           <div class="trait-grid">
-            <div class="trait-card talent">
+            <div class="trait-card talent tappable" data-action="show-info" data-info="talent" role="button" tabindex="0" title="点击查看天赋说明">
               <span class="trait-label">🌟 天赋</span>
               <b>${b.talent.icon} ${b.talent.name}</b>
               <p>${b.talent.desc}</p>
             </div>
-            <div class="trait-card quirk">
+            <div class="trait-card quirk tappable" data-action="show-info" data-info="quirk" role="button" tabindex="0" title="点击查看小毛病说明">
               <span class="trait-label">🌀 小毛病</span>
               <b>${b.quirk.icon} ${b.quirk.name}</b>
               <p>${b.quirk.desc}</p>
@@ -339,14 +340,22 @@ function weeklyTip() {
 function friendMiniHtml(f) {
   const a = archetypeOf(f);
   const rk = riskInfo(friendRisk(f));
+  const bd = f.birthday || { month: 0, day: 0, week: 0 };
+  const bdayNow = isBirthdayWeek(bd, state.week);
   return `<div class="friend-mini">
     <div class="avatar avatar-sm" style="--acolor:${a.color}">${f.avatar}</div>
     <div class="friend-mini-main">
-      <div class="friend-mini-top"><b>${f.name}</b><span>${f.gender === '女' ? '♀' : '♂'} ${a.icon} ${a.name}</span></div>
+      <button type="button" class="friend-mini-top info-btn" data-action="show-info" data-info="friend:${f.id}" title="点击查看 ${f.name} 的完整说明">
+        <b>${f.name}</b><span>${f.gender === '女' ? '♀' : '♂'} ${a.icon} ${a.name}</span>
+      </button>
       <div class="bar-row"><div class="bar"><i style="width:${f.relation}%"></i></div><em>${f.relation}</em></div>
       <div class="friend-mini-sub">
-        <span class="compat-tag ${compatClass(f.compat)}">契合 ${f.compat}%</span>
-        <span class="risk-tag ${rk.cls}">相处风险${rk.label}</span>
+        <button type="button" class="compat-tag ${compatClass(f.compat)} info-btn" data-action="show-info" data-info="friend:${f.id}" title="点击查看契合度说明">契合 ${f.compat}%</button>
+        <button type="button" class="risk-tag ${rk.cls} info-btn" data-action="show-info" data-info="friend:${f.id}" title="点击查看相处风险说明">相处风险${rk.label}</button>
+      </div>
+      <div class="friend-mini-foot">
+        <button type="button" class="friend-mini-bday info-btn${bdayNow ? ' now' : ''}" data-action="show-info" data-info="birthday" title="点击查看生日与送礼说明">🎂 ${birthdayText(bd)} · 第 ${bd.week} 周${bdayNow ? ' <b>本周生日!</b>' : ''}</button>
+        <button type="button" class="mini-gift-btn" data-action="friend-gift" data-id="${f.id}" title="送 ${f.name} 礼物">🎁 送礼</button>
       </div>
     </div>
   </div>`;
@@ -444,6 +453,12 @@ function renderGame() {
   const ownedItems = (s.items || []).map(id => itemById(id)).filter(Boolean);
   const ownedHobbyList = ownedHobbies(s);
   const allowWeek = weeklyAllowance(s);
+  const pb = s.parentBirthdays || {};
+  const bdayParts = [];
+  if (pb.mom) bdayParts.push(`妈妈 ${birthdayText(pb.mom)}（第${pb.mom.week}周）${pb.mom.week === s.week ? '🎂' : ''}`);
+  if (!s.family.singleParent && pb.dad) bdayParts.push(`爸爸 ${birthdayText(pb.dad)}（第${pb.dad.week}周）${pb.dad.week === s.week ? '🎂' : ''}`);
+  const selfBdayNow = isBirthdayWeek(s.birthday, s.week);
+  const homeBdayNow = familyBirthdayThisWeek(s).length > 0;
 
   const dots = Array.from({ length: WEEKS_PER_GRADE }, (_, i) => {
     const n = i + 1;
@@ -490,13 +505,14 @@ function renderGame() {
             <div class="avatar avatar-md" style="--acolor:${s.avatarColor || '#fbe9c9'}">${s.avatar}</div>
             <div>
               <h2>${s.name}</h2>
-              <p>${GRADE_NAMES[s.grade]} · ${p.icon} ${p.name}</p>
+              <p>${GRADE_NAMES[s.grade]} · <button type="button" class="inline-info info-btn" data-action="show-info" data-info="personality" title="点击查看性格说明">${p.icon} ${p.name}</button></p>
             </div>
           </div>
-          <div class="family-line"><span>🏠 ${fam.icon} ${fam.name}</span><span class="mini-pill">亲密度 ${s.familyRel}</span></div>
+          <button type="button" class="student-bday info-btn${selfBdayNow ? ' now' : ''}" data-action="show-info" data-info="birthday" title="点击查看生日与送礼说明">🎂 ${birthdayText(s.birthday)} · 每学年第 ${s.birthday.week} 周${selfBdayNow ? ' · <b>本周生日!</b>' : ''}</button>
+          <button type="button" class="family-line info-btn" data-action="show-info" data-info="family" title="点击查看家庭说明"><span>🏠 ${fam.icon} ${fam.name}</span><span class="mini-pill">亲密度 ${s.familyRel}</span></button>
           <div class="trait-chips">
-            <span title="${tal.desc}">${tal.icon} ${tal.name}</span>
-            <span title="${qui.desc}">${qui.icon} ${qui.name}</span>
+            <button type="button" class="info-btn" data-action="show-info" data-info="talent" title="点击查看天赋说明">${tal.icon} ${tal.name}</button>
+            <button type="button" class="info-btn" data-action="show-info" data-info="quirk" title="点击查看小毛病说明">${qui.icon} ${qui.name}</button>
           </div>
         </section>
 
@@ -505,7 +521,7 @@ function renderGame() {
           <div class="stat-list">${coreRows}</div>
           <div class="divider"></div>
           <div class="stat-list">${knowledgeRow(s.stats.knowledge)}</div>
-          ${(s.mastery || 0) > 0 ? `<div class="mastery-note">🎯 融会贯通 +${s.mastery} · 期末加分</div>` : ''}
+          ${(s.mastery || 0) > 0 ? `<button type="button" class="mastery-note info-btn" data-action="show-info" data-info="mastery" title="点击查看融会贯通说明">🎯 融会贯通 +${s.mastery} · 期末加分</button>` : ''}
           ${abilityBlockHtml(true)}
         </section>
 
@@ -513,14 +529,16 @@ function renderGame() {
           <div class="panel-title"><h3>我的小家</h3><span class="mini-pill">亲密度 ${s.familyRel}</span></div>
           <p class="home-parents">👪 ${fam.parentDesc}</p>
           <div class="home-style-row">
-            <span class="style-pill" title="${ps.desc}">${ps.icon} ${ps.name}</span>
-            <span class="home-pocket">🪙 手头 <b>¥${s.pocket}</b> · 每周 +¥${allowWeek}</span>
+            <button type="button" class="style-pill info-btn" data-action="show-info" data-info="style" title="${ps.desc}（点击查看说明）">${ps.icon} ${ps.name}</button>
+            <button type="button" class="home-pocket info-btn" data-action="show-info" data-info="allowance" title="点击查看零花钱说明">🪙 手头 <b>¥${s.pocket}</b> · 每周 +¥${allowWeek}</button>
           </div>
           <p class="home-note">${fam.homeNote}</p>
-          <p class="home-meta">家庭氛围 ${fam.harmony} · 父母期望 ${fam.expectation} · 经济${ECONOMY_LABELS[fam.economy]}</p>
-          <div class="home-items">🎒 家里有：${ownedItems.length ? ownedItems.map(i => `${i.icon}${i.name}`).join(' ') : '还没有爱好工具'}</div>
+          <button type="button" class="home-meta info-btn" data-action="show-info" data-info="family" title="点击查看家庭说明">家庭氛围 ${fam.harmony} · 父母期望 ${fam.expectation} · 经济${ECONOMY_LABELS[fam.economy]}</button>
+          <button type="button" class="home-bdays info-btn${homeBdayNow ? ' now' : ''}" data-action="show-info" data-info="birthday" title="点击查看生日说明">🎂 爸妈生日：${bdayParts.join(' · ') || '—'}</button>
+          <button type="button" class="home-items info-btn" data-action="show-info" data-info="items" title="点击查看物品说明">🎒 家里有：${ownedItems.length ? ownedItems.map(i => `${i.icon}${i.name}`).join(' ') : '还没有爱好工具'}</button>
           <div class="home-actions">
             <button class="btn btn-soft btn-sm" data-action="open-shop">🛍️ 零花钱商店</button>
+            <button class="btn btn-soft btn-sm" data-action="family-gift">🎁 给家人送礼物</button>
             ${s.emotions.length ? `<button class="btn btn-soft btn-sm" data-action="open-talk">💬 找家人倾诉</button>` : ''}
           </div>
         </section>
@@ -617,10 +635,15 @@ function renderEventModal() {
   if (!pending || pending.kind !== 'event') return;
   const { event, ctx, sourceType, isIntro } = pending;
   const m = ACTION_META[sourceType] || ACTION_META.milestone;
-  const typeLabel = isIntro ? '🎒 里程碑事件' : `${m.icon} ${m.label}事件`;
+  const typeLabel = isIntro ? '🎒 里程碑事件'
+    : event.kindLabel ? `${event.kindIcon || '🎂'} ${event.kindLabel}`
+    : sourceType === 'sudden' ? '⚡ 突发事件'
+    : `${m.icon} ${m.label}事件`;
   const costChip = isIntro
     ? `<span class="cost-chip">不消耗体力 · 新的开始</span>`
-    : `<span class="cost-chip">⚡ 已消耗 ${pending.cost} 体力</span>`;
+    : sourceType === 'sudden'
+      ? `<span class="cost-chip">⚡ 不耗体力 · ${pending.birthday ? '生日特辑' : '突然发生'}</span>`
+      : `<span class="cost-chip">⚡ 已消耗 ${pending.cost} 体力</span>`;
 
   if (pending.phase === 'intro') {
     const desc = fmt(event.desc, ctx);
@@ -668,6 +691,15 @@ function renderEventModal() {
   const emoBanner = pending.newEmotion
     ? `<div class="outcome-banner emo-new"><span>${EMOTIONS[pending.newEmotion.type].icon}</span><div>这次的事让你有点<b>${EMOTIONS[pending.newEmotion.type].label}</b>，会持续 2 周。可以找家人或朋友聊聊。</div></div>`
     : '';
+  const friendBanner = pending.newFriend
+    ? (() => { const a = archetypeOf(pending.newFriend); return `<div class="outcome-banner new-friend"><span>${pending.newFriend.avatar}</span><div>新朋友：<b>${pending.newFriend.name}</b>（${a.icon} ${a.name}）· 契合 ${pending.newFriend.compat}% · 好感 ${pending.newFriend.relation} <small>已加入「我的朋友们」</small></div></div>`; })()
+    : '';
+  const bonusParts = [];
+  if (pending.friendBonus) bonusParts.push(`所有朋友好感 +${pending.friendBonus}`);
+  if (pending.pocketBonus) bonusParts.push(`零花钱 +¥${pending.pocketBonus}`);
+  const bonusBanner = bonusParts.length
+    ? `<div class="outcome-banner bonus"><span>🎁</span><div>${bonusParts.join(' · ')}</div></div>`
+    : '';
   const goodCount = diffs.filter(d => d.good).length;
   const badCount = diffs.length - goodCount;
   let note;
@@ -691,14 +723,14 @@ function renderEventModal() {
     <div class="modal-topline"><span class="ev-type">${typeLabel}</span>${costChip}</div>
     <div class="ev-outcome-head">
       <span class="ev-outcome-emoji">${event.icon}</span>
-      <div><h2 id="modal-title">${event.title}</h2><small>${isIntro ? '故事开始了' : '事件结果'}</small></div>
+      <div><h2 id="modal-title">${event.title}</h2><small>${isIntro ? '故事开始了' : pending.isSudden ? (pending.birthday ? '生日 · 结果' : '突发事件 · 结果') : '事件结果'}</small></div>
     </div>
     <div class="outcome-box">
       <span class="outcome-label">✏️ 结果揭晓</span>
       ${gambleHtml}
       <p class="outcome-text">${fmt(pending.resultText, ctx)}</p>
       <div class="outcome-chips">${renderChips(diffs)}</div>
-      ${wishBanner}${emoBanner}
+      ${wishBanner}${emoBanner}${friendBanner}${bonusBanner}
     </div>
     <p class="outcome-note">${note}</p>
     <div class="ev-outcome-actions">
@@ -714,12 +746,14 @@ function renderFriendChooser() {
   const list = state.friends.map(f => {
     const a = archetypeOf(f);
     const rk = riskInfo(friendRisk(f));
+    const isBday = isBirthdayWeek(f.birthday, state.week);
     const hint = rk.key === 'high' ? '闹别扭的概率偏高' : rk.key === 'mid' ? '偶尔会有些小摩擦' : '大概率玩得很开心';
     return `<div class="friend-pick">
       <div class="avatar avatar-md" style="--acolor:${a.color}">${f.avatar}</div>
       <div class="friend-pick-main">
-        <div class="fp-head"><h3>${f.name}</h3><span class="personality-pill">${a.icon} ${a.name}</span></div>
+        <div class="fp-head"><h3>${f.name}</h3><span class="personality-pill">${f.gender === '女' ? '♀' : '♂'} ${a.icon} ${a.name}</span></div>
         <p>${a.desc} · ${f.metAs}</p>
+        <p class="fp-bday${isBday ? ' now' : ''}">🎂 生日 ${birthdayText(f.birthday)} · 每学年第 ${f.birthday.week} 周${isBday ? ' · <b>本周生日！礼物效果 ×2</b>' : ''}</p>
         <div class="fp-meters">
           <div class="fp-meter"><span>好感</span><div class="bar rel"><i style="width:${f.relation}%"></i></div><b>${f.relation}</b></div>
           <div class="fp-meter"><span>契合</span><div class="bar comp"><i style="width:${f.compat}%"></i></div><b>${f.compat}%</b></div>
@@ -731,6 +765,7 @@ function renderFriendChooser() {
       </div>
       <div class="friend-pick-actions">
         <button class="btn btn-primary btn-sm" data-action="pick-friend" data-id="${f.id}" data-autofocus>找 TA 玩 <span class="btn-arrow">→</span></button>
+        <button class="btn btn-soft btn-sm" data-action="friend-gift" data-id="${f.id}">🎁 送礼物</button>
         <button class="btn btn-ghost btn-sm" data-action="friend-help" data-id="${f.id}" ${f.relation >= 60 ? '' : 'disabled'} title="${f.relation >= 60 ? '请 TA 帮你补课 / 陪你散心 / 介绍新朋友（每周一次）' : '好感到 60 才开得了口请 TA 帮忙'}">🤲 请 TA 帮忙</button>
       </div>
     </div>`;
@@ -741,7 +776,7 @@ function renderFriendChooser() {
       <span class="cost-chip">⚡ 消耗 ${ACTION_META.friend.cost} 体力</span>
     </div>
     <h2 class="pick-title" id="modal-title">今天去找谁玩？</h2>
-    <p class="modal-sub">每个人都有自己的性格。越合拍、越熟，越容易玩到一块儿；性格不合或关系一般时，更容易闹别扭。好感 ≥60 还可以「请 TA 帮忙」（补课 / 散心 / 介绍新朋友）。</p>
+    <p class="modal-sub">每个人都有自己的性格。越合拍、越熟，越容易玩到一块儿；性格不合或关系一般时，更容易闹别扭。好感 ≥60 还可以「请 TA 帮忙」；「送礼物」花零花钱、不耗体力，生日那周效果 ×2。</p>
     <div class="friend-pick-list">${list}</div>
     <div class="modal-actions"><button class="btn btn-ghost" data-action="close-modal">再想想</button></div>`;
 }
@@ -778,6 +813,399 @@ function renderPlaceChooser() {
     <p class="modal-sub">同一个地方，对不同的人也有不同的脾气。性格合拍、体质好、心情放松时，更容易遇到好事。</p>
     <div class="place-pick-list">${list}</div>
     <div class="modal-actions"><button class="btn btn-ghost" data-action="close-modal">再想想</button></div>`;
+}
+
+/* ==========================================================================
+   信息说明弹窗：属性 / 性格 / 天赋 / 家庭 / 朋友 / 物品 / 生日…… 点一下看完整说明
+   ========================================================================== */
+const MOD_LABELS = { mood: '心情', stress: '压力', familyRel: '初始亲密', knowledge: '学业' };
+const CHAIN_LABELS = { chain_pet: '路边的小猫', chain_newkid: '新来的转学生', chain_sports: '运动会' };
+
+function modSummary(mods) {
+  const parts = [];
+  for (const k of Object.keys(mods || {})) {
+    const v = mods[k];
+    if (!v) continue;
+    const m = STAT_META[k];
+    const label = m ? m.label : (MOD_LABELS[k] || k);
+    parts.push(`${label} ${v > 0 ? '+' : ''}${v}`);
+  }
+  return parts.join(' · ');
+}
+function infoMe() {
+  const s = state;
+  const b = pendingBirth;
+  return {
+    stats: s ? s.stats : (b ? b.stats : null),
+    finalCaps: s ? s.finalCaps : (b ? b.finalCaps : null),
+    grade: s ? s.grade : 1,
+    family: s ? s.family : (b ? b.family : null),
+    familyRel: s ? s.familyRel : (b ? b.familyRel : null),
+    birthday: s ? s.birthday : (b ? b.birthday : null)
+  };
+}
+
+function infoStat(key) {
+  const m = STAT_META[key];
+  if (!m) return null;
+  const me = infoMe();
+  const rows = [];
+  const tips = [];
+  const isAbility = ABILITY_KEYS.includes(key);
+  if (me.stats) {
+    const cur = me.stats[key] != null ? me.stats[key] : 0;
+    if (isAbility) {
+      const stage = unlockStageFor(key);
+      if (me.grade < stage) {
+        rows.push(['当前状态', `🔒 未解锁（${STAGE_NAMES[stage]}后开启）`]);
+      } else {
+        rows.push(['当前 / 本学段上限', `${fmtStat(cur)} / ${statCapFor(me.finalCaps, key, me.grade)}`]);
+      }
+      rows.push(['解锁规则', `${STAGE_NAMES[stage]}（学段 ${stage}）后解锁，上限随学段提升，最终 ${FINAL_CAP_DYNAMIC}（人人相同，没有天赋上限）`]);
+    } else {
+      const cap = statCapFor(me.finalCaps, key, me.grade);
+      rows.push(['当前 / 本学段上限', `${fmtStat(cur)} / ${cap}`]);
+      if (TALENT_STATS.includes(key)) {
+        const fc = me.finalCaps ? me.finalCaps[key] : null;
+        rows.push(['天赋最终上限', `${fc}（${talentRank(fc)}）· 出生时定下`]);
+        rows.push(['上限规则', `天赋型：本学段上限 = 阶段解锁 ${STAGE_CAPS[0]} → 初中 ${STAGE_CAPS[1]} → … 与天赋上限中较低的那个；到顶后要等升学或靠天赋`]);
+      } else {
+        rows.push(['上限规则', `动态型：没有天赋上限，每阶段上限人人相同（小学 ${STAGE_CAPS[0]} → 最终 ${FINAL_CAP_DYNAMIC}），起跑线看家庭和性格`]);
+      }
+    }
+  }
+  if (key === 'intel') {
+    tips.push('📚 学习事件、图书馆、动脑的爱好都会涨；离上限越近越难涨（每点都要掷概率）。', '🧠 约 20 岁出头见顶，之后随年龄缓慢回落；小学阶段不会掉。', '🗡️ 影响期末考「脑力」一项，以及部分看发挥选项的成功率。');
+  } else if (key === 'body') {
+    tips.push('🏃 公园、球场、练球、体育类选择会涨；离上限越近越难涨。', '🤒 体质 <38 学习效率 ×0.78、<52 ×0.9、≥72 ×1.05；一周连学 3 次以上且体质 <45 可能病倒。', '📉 一年运动少于 3 次会回落（一次都没有 -2），兜底 20。巅峰约 24 岁。');
+  } else if (key === 'eq') {
+    tips.push('🫶 朋友、家人、倾诉、集体活动会涨；离上限越近越难涨。', '💬 影响倾诉成功率（(情商-50)/300）、部分看发挥选项，以及朋友相处风险。', '📉 很晚才回落（约 58 岁），小学阶段不会掉。');
+  } else if (key === 'charm') {
+    tips.push('✨ 朋友、场所、爱好展示、才艺类选择会涨；离上限越近越难涨。', '📉 一年社交少于 3 次会回落（一次都没有 -2），兜底 28。巅峰约 26 岁。', '🎤 影响「看魅力」的选项成功率，以及新朋友的初始好感。');
+  } else if (key === 'will') {
+    tips.push('🧗 学习、练习爱好、坚持到底的选择会涨；没有天赋上限。', '📖 影响期末考「毅力」一项，以及「看毅力」的选项成功率。', '📉 约 42 岁后才慢慢回落。');
+  } else if (key === 'pro') {
+    tips.push('📐 对应需要专业知识的工作：工程、IT、医疗、教育、金融……大学选专业后开始积累。', '📉 约 52 岁后回落。Demo 只到小学，现在显示为锁定。');
+  } else if (key === 'create') {
+    tips.push('🎨 对应设计、文创、内容、艺术等需要点子和审美的方向。', '📉 约 38 岁后回落。Demo 只到小学，现在显示为锁定。');
+  } else if (key === 'craft') {
+    tips.push('🔧 对应制造、维修、餐饮、手作等动手实操的方向。', '📉 约 45 岁后回落。Demo 只到小学，现在显示为锁定。');
+  } else if (key === 'biz') {
+    tips.push('💼 对应摆摊、开店、创业、管理、销售等和「生意」有关的方向。', '📉 约 55 岁后回落。Demo 只到小学，现在显示为锁定。');
+  }
+  return { icon: m.icon, title: m.label, tag: isAbility ? '能力属性' : '五维属性', color: m.color, soft: m.soft, desc: m.note, rows, tips };
+}
+
+function infoPersonality() {
+  const p = (state && state.personality) || (pendingBirth && pendingBirth.personality);
+  if (!p) return null;
+  return {
+    icon: p.icon, title: p.name, tag: '性格底色', color: '#d97958', soft: '#fbe7df', desc: p.desc,
+    rows: [['初始属性加成', modSummary(p.mods) || '无']],
+    tips: ['性格出生时定下，一直生效。', '影响和朋友原型的契合度，也影响在公园、球场、图书馆等场所合不合拍（合拍风险更低）。']
+  };
+}
+function infoTalent() {
+  const t = (state && state.talent) || (pendingBirth && pendingBirth.talent);
+  if (!t) return null;
+  const rows = [];
+  if (t.capMods) rows.push(['先天上限加成', modSummary(t.capMods)]);
+  return {
+    icon: t.icon, title: t.name, tag: '天赋', color: '#c28727', soft: '#f9ecd0', desc: t.desc, rows,
+    tips: ['天赋出生时定下，整局游戏一直生效。', '智力 / 体质 / 魅力的最终上限也受天赋卡加成影响（硬顶 132）。']
+  };
+}
+function infoQuirk() {
+  const q = (state && state.quirk) || (pendingBirth && pendingBirth.quirk);
+  if (!q) return null;
+  return {
+    icon: q.icon, title: q.name, tag: '小毛病', color: '#b06a8a', soft: '#f6e6ee', desc: q.desc, rows: [],
+    tips: ['小毛病出生时定下，不会随时间消失；它只影响对应的那类事件或数值修正。']
+  };
+}
+
+function infoFamily(part) {
+  const me = infoMe();
+  const fam = me.family;
+  if (!fam) return null;
+  const s = state;
+  const ps = PARENT_STYLES[(s && s.parentStyle) || fam.parentStyle] || PARENT_STYLES.gentle;
+  const allow = s ? weeklyAllowance(s) : (ALLOWANCE_BY_ECONOMY[fam.economy] || 0);
+  const rows = [
+    ['经济条件', `${ECONOMY_LABELS[fam.economy]} · 每周零花钱约 ¥${allow}`],
+    ['家庭氛围', `${fam.harmony} · ${fam.harmony >= 74 ? '氛围和睦' : fam.harmony >= 64 ? '平常人家' : '时常有些小摩擦'}`],
+    ['父母期望', `${fam.expectation} · ${fam.expectation >= 80 ? '期望很高' : fam.expectation >= 64 ? '希望中上' : '比较宽松'}`],
+    ['亲子亲密', `${me.familyRel}${me.familyRel >= 70 ? ' · 亲近支持' : me.familyRel >= 50 ? ' · 正常' : ' · 有些疏远'}`],
+    ['父母风格', `${ps.icon} ${ps.name}（${ps.desc}）`]
+  ];
+  const tips = [
+    '💰 经济条件决定零花钱档位（¥0–9/周）和买不买得起电脑、乐器这类大件。',
+    '🏠 家庭氛围、父母期望：影响家庭事件里好事 / 坏事的概率，也决定期末考后家长的反应。',
+    '🫶 亲子亲密：越高，零花钱可能多给、倾诉越容易成功、越常遇到家人撑腰的好事，家庭突发事件也越好；太低则相反。'
+  ];
+  const focus = { economy: '💰 经济条件决定零花钱档位（¥0–9/周）和买不买得起电脑、乐器这类大件。', harmony: '🏠 家庭氛围越低，家庭事件越容易出坏事。', expectation: '🏠 父母期望越高，考砸时家长反应越激烈，家庭事件里的压力也越大。', rel: '🫶 亲子亲密越高，零花钱多给、倾诉更顺、好事更多；太低会克扣零花钱、更容易闹别扭。' }[part];
+  return { icon: fam.icon, title: fam.name, tag: '家庭背景', color: '#5c886c', soft: '#e3efe2',
+    desc: `${fam.desc} ${fam.parentDesc}。${fam.homeNote}`, rows,
+    tips: focus ? [focus].concat(tips.filter(t => !t.startsWith(focus.slice(0, 2)))) : tips };
+}
+
+function infoStyle(id) {
+  const me = infoMe();
+  const sid = id || (state && state.parentStyle) || (me.family && me.family.parentStyle) || 'gentle';
+  const ps = PARENT_STYLES[sid] || PARENT_STYLES.gentle;
+  const pct = Math.round(ps.talkBonus * 100);
+  return {
+    icon: ps.icon, title: ps.name, tag: '父母风格', color: '#c28727', soft: '#f9ecd0', desc: ps.desc,
+    rows: [['倾诉成功率', pct >= 0 ? `+${pct}%` : `${pct}%`], ['擅长', '家庭风格还会影响家庭事件的口吻，但不改变底层的家庭氛围与父母期望。']],
+    tips: ['找家人倾诉时，成功率 = 基础 + 亲密度 + 情商 + 父母风格加成；温和讲理最容易聊开，严厉高要求最难。']
+  };
+}
+
+function infoAbility() {
+  const rows = ABILITY_KEYS.map(k => {
+    const m = STAT_META[k];
+    return [`${m.icon} ${m.label}`, `${STAGE_NAMES[unlockStageFor(k)]}后解锁 · ${m.note}`];
+  });
+  rows.push(['🧭 行业经验', 'IT / 医疗 / 教育 / 制造 / 餐饮 / 文创 / 商贸 / 公共事务……工作后按行业积累']);
+  return {
+    icon: '🧩', title: '能力属性（长大后解锁）', tag: '大学 / 工作', color: '#4f7fa3', soft: '#e3eff6',
+    desc: '除去五维，长大后还会解锁四项「做事」的能力属性。它们没有天赋上限，人人最终都能长到 185，但只有到了对应学段才会开启。',
+    rows,
+    tips: ['🎓 大学：专业力 / 创造力；💼 工作：手艺 / 经营力。', 'Demo 只到小学，所以现在显示为 🔒 锁定；它们会在后续学段真正参与事件和职业选择。', '🧭 行业经验（如 IT 经验）也会在工作后随做的事情积累。']
+  };
+}
+
+function infoItems() {
+  const me = infoMe();
+  const s = state;
+  const ids = s ? (s.items || []) : (pendingBirth ? (pendingBirth.items || []) : []);
+  const rows = [];
+  if (!ids.length) rows.push(['拥有的工具', '还没有什么像样的爱好工具']);
+  for (const id of ids) {
+    const it = itemById(id); if (!it) continue;
+    const h = it.hobby ? hobbyById(it.hobby) : null;
+    rows.push([`${it.icon} ${it.name}`, h ? `解锁爱好「${h.name}」（${h.gain}，每次 ⚡2 体力）` : it.desc]);
+  }
+  return {
+    icon: '🎒', title: '家里的物品与爱好工具', tag: '小家', color: '#b06a8a', soft: '#f6e6ee',
+    desc: '画画工具、运动装备、口风琴、家用电脑这些工具，有的家里出生时就有，有的要攒零花钱买。有了工具，才能做对应的「爱好」行动。',
+    rows,
+    tips: ['🛍️ 零花钱商店可以买工具；电脑（需经济 ≥3）、口风琴（需经济 ≥2）不是所有家庭都买得起。', '🎨 爱好每次耗 2 体力，有专属事件，能放松心情、涨专长，练球还能顶住体质回落。']
+  };
+}
+function infoItem(id) {
+  const it = itemById(id);
+  if (!it) return null;
+  const h = it.hobby ? hobbyById(it.hobby) : null;
+  const rows = [['价格', `¥${it.price}`]];
+  if (it.needEconomy) rows.push(['门槛', `家庭经济 ≥ ${it.needEconomy}（${ECONOMY_LABELS[it.needEconomy]}以上）`]);
+  if (h) rows.push(['解锁', `${h.icon} 爱好「${h.name}」· ${h.gain} · 每次 ⚡${h.cost} 体力`]);
+  return { icon: it.icon, title: it.name, tag: it.kind === 'hobby' ? '爱好工具' : '消耗品', color: '#c28727', soft: '#f9ecd0', desc: it.desc, rows, tips: [] };
+}
+
+function infoFriend(id) {
+  const s = state;
+  if (!s) return null;
+  const f = s.friends.find(x => x.id === id);
+  if (!f) return null;
+  const a = archetypeOf(f);
+  const rk = riskInfo(friendRisk(f));
+  const bday = friendBirthdayThisWeek(f, s);
+  return {
+    icon: a.icon, title: `${f.avatar} ${f.name}`, tag: `${f.gender === '女' ? '♀' : '♂'} · ${a.name}`, color: '#df6a4c', soft: '#fbe7df',
+    desc: `${a.desc} 认识方式：${f.metAs || '同学'}。`,
+    rows: [
+      ['好感', `${f.relation} / 100（${f.relation >= 70 ? '很铁' : f.relation >= 50 ? '不错' : f.relation >= 35 ? '一般' : '有点疏远'}）`],
+      ['契合度', `${f.compat}%（${compatWord(f.compat)}）· 和你的性格 ${s.personality.icon} ${s.personality.name} 有关`],
+      ['相处风险', `${rk.label} · 越低越容易玩得开心`],
+      ['生日', `${birthdayText(f.birthday)} · 每学年第 ${f.birthday.week} 周${bday ? ' · 🎂 本周生日！礼物 ×2' : ''}`],
+      ['原型特点', `${a.icon} ${a.name}：${modSummary(a.mods)}；倾诉加成 ${Math.round((a.talkBonus || 0) * 100)}%`]
+    ],
+    tips: [
+      '🎈 多找 TA 玩、请 TA 帮忙、送礼物（每周一次，生日那周 ×2）都能涨好感。',
+      '💬 好感 ≥60 才能请 TA 帮忙；好感 ≥60 的时候，TA 也会更常主动来找你。',
+      '🤝 关系越好，一起玩越容易遇到好事；契合度低 / 好感低时，更容易闹别扭。'
+    ]
+  };
+}
+
+function infoEmotion(type) {
+  const d = EMOTIONS[type];
+  if (!d) return null;
+  const s = state;
+  const cur = s ? (s.emotions || []).find(e => e.type === type) : null;
+  const rows = [['当前状态', cur ? `身上有这个情绪 · 还剩 ${cur.weeksLeft} 周` : (s ? '目前没有' : '—')]];
+  return {
+    icon: d.icon, title: d.label, tag: '情绪困扰', color: d.color, soft: '#f6ece4', desc: d.desc, rows,
+    tips: ['😢 心情单次下降 ≥4 有 42% 概率触发；坏事件 22%；压力 ≥82 可能憋出焦虑。', '💬 倾诉（每周一次、不耗体力）成功会清空全部情绪；失败也会让情绪少拖一周。', '⏳ 最多同时 2 种，2 周后自然消散。']
+  };
+}
+
+function infoBirthday() {
+  const s = state;
+  const rows = [];
+  const me = infoMe();
+  if (me.birthday) rows.push(['我的生日', `${birthdayText(me.birthday)} · 每学年第 ${me.birthday.week} 周`]);
+  if (s) {
+    const pb = s.parentBirthdays || {};
+    if (pb.mom) rows.push(['妈妈生日', `${birthdayText(pb.mom)} · 每学年第 ${pb.mom.week} 周${isBirthdayWeek(pb.mom, s.week) ? ' · 🎂 本周生日！' : ''}`]);
+    if (!s.family.singleParent && pb.dad) rows.push(['爸爸生日', `${birthdayText(pb.dad)} · 每学年第 ${pb.dad.week} 周${isBirthdayWeek(pb.dad, s.week) ? ' · 🎂 本周生日！' : ''}`]);
+    if (s.friends.length) rows.push(['朋友生日', s.friends.map(f => `${f.name} ${birthdayText(f.birthday)}（第 ${f.birthday.week} 周）${friendBirthdayThisWeek(f, s) ? '🎂' : ''}`).join(' · ')]);
+  }
+  return {
+    icon: BIRTHDAY_INFO.icon, title: BIRTHDAY_INFO.title, tag: '生活', color: '#b0567a', soft: '#f7e3ec',
+    desc: BIRTHDAY_INFO.desc, rows, tips: BIRTHDAY_INFO.tips
+  };
+}
+
+function infoAllowance() {
+  const s = state;
+  const me = infoMe();
+  const fam = me.family;
+  const rows = [];
+  if (fam) {
+    rows.push(['当前家庭经济', `${ECONOMY_LABELS[fam.economy]} · 基础零花钱 ¥${ALLOWANCE_BY_ECONOMY[fam.economy] || 0}/周`]);
+    if (s) rows.push(['这周实际到账', `¥${weeklyAllowance(s)}/周 · 手头 ¥${s.pocket}`]);
+  }
+  rows.push(['商店', ITEMS.map(i => `${i.icon}${i.name} ¥${i.price}`).join(' · ')]);
+  rows.push(['礼物', GIFTS.map(g => `${g.icon}${g.name} ¥${g.price}`).join(' · ')]);
+  return {
+    icon: '🪙', title: '零花钱与商店', tag: '小家', color: '#c28727', soft: '#f9ecd0',
+    desc: '零花钱按家庭经济每周自动到账，是家庭给你的最直接的支持。可以买零食、买爱好工具，也可以攒下来给朋友 / 家人买礼物。',
+    rows,
+    tips: ['💰 每周到账：基础（0/1/2/4/6/9）+ 亲密度 ≥80 多 ¥1、<45 少 ¥1。', '🛍️ 买工具解锁爱好；口风琴需经济 ≥2、电脑需经济 ≥3。', '🎁 礼物每周每人只能送一次，生日当周送效果 ×2。']
+  };
+}
+
+function infoWish() {
+  const s = state;
+  const rows = [];
+  if (s && s.wish) rows.push(['当前心愿', `${s.wish.icon} ${s.wish.title} · 还剩 ${s.wish.weeksLeft} 周 · ${s.wish.how}`]);
+  return {
+    icon: '💭', title: '心愿（角色自己的欲望）', tag: '生活', color: '#c28727', soft: '#f9ecd0',
+    desc: '角色每两周左右会冒出一个自己的心愿，不受你控制。满足了会开心、松一口气；落空了会压力大增、心情大降，还可能留下情绪困扰。',
+    rows,
+    tips: ['✅ 满足：心情 +9、压力 -8，进入 2 周冷却；持续 2 周。', '💔 落空：心情 -11、压力 +15，55% 概率留下情绪；期末考当周不追究落空。', '🎯 心愿池会过滤掉买不起、没工具、还没开放的选项，不会给你完不成的任务。']
+  };
+}
+
+function infoKnowledge() {
+  const s = state;
+  const rows = [];
+  if (s) rows.push(['本学期学业', `${Math.round(s.stats.knowledge)} / 100`]);
+  if (s && s.mastery) rows.push(['融会贯通', `+${s.mastery} · 期末加分（上限 +8）`]);
+  return {
+    icon: '📖', title: '本学期学业', tag: '学习', color: '#df6a4c', soft: '#fbe7df',
+    desc: '「学业」是这一学期学到的知识，0–100。它和五维不一样：每学期开学清零，但期末考试的「学业底子」直接按它的 50% 折算成分数。',
+    rows,
+    tips: ['📚 学习行动、图书馆、帮朋友补课、部分爱好都会涨学业；心情差、压力高、体质差时学习效率打折。', '🎯 学业满了还能继续学：溢出会变成「融会贯通」，每学期最多给期末 +8 分。', '📝 期末考后学业清零，进入新学期重新积累。']
+  };
+}
+function infoMastery() {
+  return {
+    icon: '🎯', title: '融会贯通', tag: '学习', color: '#c28727', soft: '#f9ecd0',
+    desc: '学业已经学到 100 之后，继续学习/复习时溢出的一部分会转化为「融会贯通」，每攒 1 点，期末考试 +1 分，每学期最多 +8。',
+    rows: state ? [['本学期已积累', `+${state.mastery || 0} / 8`]] : [],
+    tips: ['学期末考试后清零，新学期重新攒。', '学业没满之前不会触发融会贯通。']
+  };
+}
+
+function infoMoodStress(kind) {
+  const s = state;
+  const mood = kind === 'mood';
+  const val = s ? Math.round(s.stats[kind]) : null;
+  const rows = val != null ? [['当前值', `${val} / 100`]] : [];
+  if (mood) {
+    return {
+      icon: '😊', title: '心情', tag: '状态', color: '#c28727', soft: '#f9ecd0',
+      desc: '心情好，学习效率更高（≥70 ×1.08），考试发挥也更稳；心情低（≤30）学习效率 ×0.8，还会拖累周末恢复。',
+      rows,
+      tips: ['😊 心情好时，再往上涨会变难（边际递减）；降到 0 也不会出事，但会很吃力。', '🎈 朋友、场所、爱好、零食、心愿达成都能让心情变好；坏事件、心愿落空会让心情大跌。', '😢 心情单次掉 4 点以上，有概率留下难过 / 生气等情绪困扰。']
+    };
+  }
+  return {
+    icon: '😮‍💨', title: '压力', tag: '状态', color: '#df6a4c', soft: '#fbe7df',
+    desc: '压力低时学习更顺（≤30 ×1.03）；压力 ≥70 学习效率 ×0.8，期末考也要扣分（超过 55 的部分每点 -0.14 分）。',
+    rows,
+    tips: ['📉 每周结束会自动恢复 2 点；周末休息、散心、倾诉、心愿达成也会降压。', '📈 熬夜、硬学、被批评、心愿落空都会加压；压力 ≥82 还可能憋出焦虑。', '⚖️ 压力长期过高，周末会反过来掉心情。']
+  };
+}
+
+function infoChance() {
+  return {
+    icon: '🎲', title: '涨 1 概率', tag: '规则', color: '#4f7fa3', soft: '#e3eff6',
+    desc: '属性永远是整数。选项下面的「智力 30%」= 这次行动让该属性 +1 的概率，不是必涨。',
+    rows: [['计算', '原始点数 × 学段系数（小学 0.3）× 距上限衰减（离上限 12 点内线性下降）× 周数系数'], ['显示', '只显示 0 < p < 1 的属性；已到上限显示「已满」；必涨（期望 ≥1）不标']],
+    tips: ['离上限越近，涨得越难；升学解锁新上限后会重新好涨。', '带 🎲 看发挥的选项只标总体成功率，成败由对应属性决定（大心脏 / 小锦鲤有加成）。']
+  };
+}
+
+function infoSudden() {
+  const s = state;
+  const rows = [];
+  if (s && s.chain) rows.push(['进行中的连续事件', `${CHAIN_LABELS[s.chain.id] || '一条线索'} · 第 ${s.chain.step} 步（下周继续）`]);
+  if (s) rows.push(['本周已触发', s.lastSuddenGrade === s.grade && s.lastSuddenWeek === s.week ? '是' : '否']);
+  return {
+    icon: '⚡', title: '突发事件', tag: '生活', color: '#c25e33', soft: '#fbe6d8',
+    desc: '每周开始时，除了你主动安排的行动，生活里还可能突然发生一些事：朋友来敲门、家人突然来接你、学校临时通知、路上捡到东西……不耗体力，但都有代价也有收获。',
+    rows,
+    tips: ['📅 每周约 1/3 概率触发（朋友越亲、家庭越暖、小锦鲤天赋都会提高）；太累时略低。', '🔗 连续事件：遇到「路边的小猫」「新来的转学生」「运动会」这类线索，下一周会强制接上后续，直到走完。', '🎂 自己生日那周必触发「生日」事件；朋友 / 爸妈生日会在周提示里提醒，别忘了送礼物。', '💞 关系与家庭氛围越好，好事型突发事件越多；疏远时更容易遇到糟心事。']
+  };
+}
+
+function buildInfoTopic(spec) {
+  const parts = String(spec || '').split(':');
+  const kind = parts[0], id = parts[1];
+  switch (kind) {
+    case 'stat': return infoStat(id);
+    case 'personality': return infoPersonality();
+    case 'talent': return infoTalent();
+    case 'quirk': return infoQuirk();
+    case 'family': return infoFamily(id);
+    case 'style': return infoStyle(id);
+    case 'ability': return infoAbility();
+    case 'items': return infoItems();
+    case 'item': return infoItem(id);
+    case 'friend': return infoFriend(id);
+    case 'emotion': return infoEmotion(id);
+    case 'birthday': return infoBirthday();
+    case 'allowance': case 'shop': return infoAllowance();
+    case 'wish': return infoWish();
+    case 'knowledge': return infoKnowledge();
+    case 'mastery': return infoMastery();
+    case 'mood': return infoMoodStress('mood');
+    case 'stress': return infoMoodStress('stress');
+    case 'chance': return infoChance();
+    case 'sudden': return infoSudden();
+    default: return null;
+  }
+}
+
+function infoModalHtml(t) {
+  const rows = (t.rows || []).filter(r => r && r[1]);
+  const tips = (t.tips || []).filter(Boolean);
+  return `<div style="--ec:${t.color || '#c28727'};--esoft:${t.soft || '#f9ecd0'}" class="info-modal">
+    <div class="modal-topline">
+      <span class="ev-type">${t.icon} 说明</span>
+      <button class="modal-close-x" data-action="close-modal" aria-label="关闭说明">✕</button>
+    </div>
+    <div class="info-head">
+      <span class="info-icon">${t.icon}</span>
+      <div><h2 class="info-title" id="modal-title">${t.title}</h2>${t.tag ? `<span class="info-tag">${t.tag}</span>` : ''}</div>
+    </div>
+    <p class="info-desc">${t.desc || ''}</p>
+    ${rows.length ? `<div class="info-rows">${rows.map(r => `<div class="info-row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}</div>` : ''}
+    ${tips.length ? `<ul class="info-tips">${tips.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
+    <div class="modal-actions"><button class="btn btn-primary" data-action="close-modal" data-autofocus>知道了</button></div>
+  </div>`;
+}
+
+function openInfo(spec) {
+  if (pending && pending.kind !== 'info') return;
+  const topic = buildInfoTopic(spec);
+  if (!topic) return;
+  pending = { kind: 'info', spec };
+  setModal(infoModalHtml(topic), { narrow: true });
 }
 
 /* ==========================================================================
@@ -1074,6 +1502,115 @@ function helpResultHtml(res, f) {
   </div>`;
 }
 
+/* ---------- 送礼物（朋友 / 家人；生日当周效果 ×2） ---------- */
+function renderGiftModal(target) {
+  const s = state;
+  let title, sub, whoHtml, doubled;
+  if (target.type === 'friend') {
+    const f = s.friends.find(x => x.id === target.friendId);
+    if (!f) return '';
+    const a = archetypeOf(f);
+    doubled = isBirthdayWeek(f.birthday, s.week);
+    title = `给 ${f.name} 送什么？`;
+    sub = doubled
+      ? `🎂 这周正好是${f.name}的生日（${birthdayText(f.birthday)}），礼物效果 ×2！每周只能送一次，零花钱要省着花。`
+      : `${f.name}的生日是 ${birthdayText(f.birthday)}（每学年第 ${f.birthday.week} 周）。生日那周送出的礼物，好感和心情 ×2；每周只能送一次。`;
+    whoHtml = `<div class="gift-who">
+      <div class="avatar avatar-md" style="--acolor:${a.color}">${f.avatar}</div>
+      <div class="gift-who-main">
+        <b>${f.name} <small>${f.gender === '女' ? '♀' : '♂'} ${a.icon} ${a.name}</small></b>
+        <span>好感 ${f.relation} · 契合 ${f.compat}% · 生日 ${birthdayText(f.birthday)}（第 ${f.birthday.week} 周）${doubled ? ' · <em>本周生日！</em>' : ''}</span>
+      </div>
+    </div>`;
+  } else {
+    const bday = familyBirthdayThisWeek(s);
+    doubled = bday.length > 0;
+    const pb = s.parentBirthdays || {};
+    const parts = [];
+    if (pb.mom) parts.push(`妈妈 ${birthdayText(pb.mom)}（第 ${pb.mom.week} 周）`);
+    if (!s.family.singleParent && pb.dad) parts.push(`爸爸 ${birthdayText(pb.dad)}（第 ${pb.dad.week} 周）`);
+    const ps = PARENT_STYLES[s.parentStyle] || PARENT_STYLES.gentle;
+    title = '给家人送什么？';
+    sub = doubled
+      ? `🎂 这周是${bday[0].name}的生日，礼物效果 ×2！家人每周只能送一次礼物。`
+      : `爸妈的生日：${parts.join(' · ')}。生日那周送出的礼物，亲密和心情 ×2；每周只能送一次。`;
+    whoHtml = `<div class="gift-who">
+      <div class="avatar avatar-md" style="--acolor:${s.family.soft}">${s.family.icon}</div>
+      <div class="gift-who-main">
+        <b>家人 <small>${ps.icon} ${ps.name}</small></b>
+        <span>亲子亲密 ${s.familyRel} · ${parts.join(' · ')}${doubled ? ' · <em>本周生日！</em>' : ''}</span>
+      </div>
+    </div>`;
+  }
+  const rows = GIFTS.map(g => {
+    const block = giftBlockReason(s, g, target);
+    const value = doubled ? `+${g.rel} ×2` : `+${g.rel}`;
+    const btn = block
+      ? `<button class="btn btn-soft btn-sm" disabled>${block.startsWith('零花钱') ? `还差 ¥${g.price - (s.pocket || 0)}` : '这周送过了'}</button>`
+      : `<button class="btn btn-primary btn-sm" data-action="give-gift" data-id="${g.id}">送这个 ¥${g.price}</button>`;
+    return `<div class="gift-item${doubled ? ' bday' : ''}${block ? ' locked' : ''}">
+      <div class="shop-ico">${g.icon}</div>
+      <div class="shop-main">
+        <div class="shop-head"><b>${g.name}</b><span class="shop-price">¥${g.price}</span></div>
+        <p>${g.desc}</p>
+        <small class="gift-eff">${target.type === 'friend' ? '好感' : '亲密'} ${value}${doubled ? ' · 生日加成 ×2' : ''}</small>
+      </div>
+      ${btn}
+    </div>`;
+  }).join('');
+  return `<div class="modal-topline">
+      <span class="ev-type" style="--ec:#b0567a;--esoft:#f7e3ec">🎁 送礼物</span>
+      <span class="cost-chip">🪙 手头 ¥${s.pocket}</span>
+    </div>
+    <h2 class="pick-title" id="modal-title">${title}</h2>
+    <p class="modal-sub">${sub}</p>
+    ${whoHtml}
+    <div class="shop-list gift-list">${rows}</div>
+    <div class="modal-actions"><button class="btn btn-ghost" data-action="close-modal">先不送了</button></div>`;
+}
+
+function openGiftModal(type, friendId) {
+  if (!state) return;
+  if (pending && !['chooser-friend', 'chooser-gift', 'chooser-help'].includes(pending.kind)) return;
+  let target;
+  if (type === 'friend') {
+    const f = state.friends.find(x => x.id === friendId);
+    if (!f) return;
+    target = { type: 'friend', friendId };
+  } else {
+    target = { type: 'family' };
+  }
+  pending = { kind: 'chooser-gift', target };
+  setModal(renderGiftModal(target), { friend: true });
+}
+
+function giftResultHtml(res) {
+  return resultModalHtml({
+    kicker: '🎁 送礼物', color: '#b0567a', soft: '#f7e3ec',
+    chip: `<span class="cost-chip">🪙 花了 ¥${res.gift.price}</span>`,
+    icon: res.gift.icon,
+    title: res.doubled ? '生日礼物送到心坎里了！' : '礼物送出去了',
+    sub: `送给 ${res.whoName}`,
+    label: res.doubled ? '🎂 生日加成 ×2' : '🎁 心意送到',
+    text: res.text,
+    diffs: res.diffs,
+    note: res.doubled
+      ? '赶上对方的生日周，好感和心情收益翻倍。每人每周只能送一次礼物。'
+      : '每人每周只能送一次礼物——零花钱有限，送给谁要想想。生日那周送，效果 ×2。',
+    doneAction: 'gift-done', doneLabel: '收下这份心意，继续'
+  });
+}
+
+function onGiveGift(id) {
+  if (!state || !pending || pending.kind !== 'chooser-gift') return;
+  const res = giveGift(id, pending.target);
+  if (!res.ok) { showToast(res.reason || '送不了'); return; }
+  pending = { kind: 'gift-result', res };
+  setModal(giftResultHtml(res), { friend: true });
+  renderGame();
+  saveGame();
+}
+
 function closeResultModal() {
   pending = null;
   closeModal();
@@ -1345,6 +1882,7 @@ function openOnboarding() {
       <li><b>五维不是必涨</b>选项旁的「30%」是这次 +1 的概率；离上限越近越低，到上限要等升学解锁。</li>
       <li><b>角色有自己的心愿</b>每两周冒出一个，满足会心情↑压力↓；到周数没满足就压力大增、心情大降，还可能闹情绪。</li>
       <li><b>家庭和朋友是后盾</b>零花钱看家里经济；闹情绪可以找家人 / 朋友倾诉（看关系和对方性格）；零花钱能买零食和爱好工具。</li>
+      <li><b>突发与生日</b>每周都可能突然冒出事件（⚡ 不耗体力）；大家都有生日，生日当周送礼效果翻倍。看不懂的地方点一下就有说明。</li>
     </ul>
     <div class="modal-actions">
       <button class="btn btn-ghost" data-action="onboarding-help">看完整规则</button>
@@ -1365,6 +1903,9 @@ function openHelp() {
       <li><b>情绪 💢</b>心情大跌或倒霉事件可能让人难过 / 生气 / 焦虑：学习效率打折、更容易起摩擦、每周加压。找家人或朋友聊聊（每周一次，不耗体力），成功率看亲密度 / 好感 + 对方性格（父母风格、朋友原型）+ 情商。</li>
       <li><b>小家与零花钱 🪙</b>零花钱每周按家庭经济到账（亲密高多给，关系差会少给）。商店可买零食、小玩具，或画画工具 / 运动装备 / 乐器 / 电脑解锁「爱好」行动；电脑、乐器等大件要看家里经济撑不撑得起。</li>
       <li><b>朋友 👥</b>好感 ≥60 可「请 TA 帮忙」：补课、陪你散心、介绍新朋友（最多 4 位）；越合拍越不容易闹别扭，家人关系好也会遇事撑腰。</li>
+      <li><b>突发事件 ⚡</b>每周都有约三成概率意外发生：朋友来敲门、家人说走就走、路上捡到钱包……不耗体力；还有三步连续故事（流浪猫 / 转学生 / 运动会），这次的选择会影响下一次。关系越好，好事越容易找上门，坏事越不容易发生。</li>
+      <li><b>生日与送礼 🎂</b>自己、爸妈、朋友都有生日。每周可给同一个人送一次礼物（花零花钱）；生日当周送出的礼物，好感 / 亲密和心情翻倍。朋友卡片和小家里都能送。</li>
+      <li><b>点击看说明</b>带虚线下划线或小 ⓘ 的属性、性格、天赋、家庭、物品、朋友、生日，点一下会弹出完整说明。</li>
       <li><b>状态与身体</b>心情好、压力低，学习和考试更稳；体质差学习打折，一周连学 3 次以上可能病倒；一年运动、社交太少，体质 / 魅力会掉（有兜底值）。</li>
       <li><b>存档</b>自动保存；顶栏「📖 成长记录」可回看；页面底部的版本号变了就说明更新了。</li>
     </ul>
@@ -1413,6 +1954,11 @@ function handleClick(ev) {
     case 'friend-help': openFriendHelp(el.dataset.id); break;
     case 'pick-help': onPickHelp(el.dataset.kind); break;
     case 'help-done': closeResultModal(); break;
+    case 'show-info': openInfo(el.dataset.info); break;
+    case 'friend-gift': openGiftModal('friend', el.dataset.id); break;
+    case 'family-gift': openGiftModal('family'); break;
+    case 'give-gift': onGiveGift(el.dataset.id); break;
+    case 'gift-done': closeResultModal(); break;
     case 'choose': onChoose(Number(el.dataset.idx)); break;
     case 'reveal-outcome': onReveal(); break;
     case 'continue-event': onContinueEvent(); break;
@@ -1462,5 +2008,12 @@ window.__lifeSim = {
   weeklyAllowance, hasItem, ownedHobbies, newWish, wishPool, trySatisfyWish, wishMatches,
   EMOTIONS, grantEmotion, removeEmotion, emotionStudyMult, talkChance, talkBlockReason, doTalk,
   friendHelpBlockReason, friendIntroChance, doFriendHelp, itemBlockReason, buyItem,
-  PARENT_STYLES, ITEMS, HOBBIES, WISH_TEMPLATES, ALLOWANCE_BY_ECONOMY, INDUSTRIES, ensureSystems
+  PARENT_STYLES, ITEMS, HOBBIES, WISH_TEMPLATES, ALLOWANCE_BY_ECONOMY, INDUSTRIES, ensureSystems,
+  // 生活系统 2.1
+  GIFTS, BIRTHDAY_INFO, SUDDEN_EVENTS, CHAIN_LABELS,
+  rollBirthday, birthdayText, isBirthdayWeek, giftById,
+  familyBirthdayThisWeek, friendBirthdayThisWeek, isPlayerBirthdayWeek,
+  giftBlockReason, giveGift, bondFactors, suddenPool, suddenChance, suddenBond,
+  pickFriendForSudden, pickSudden, chainStepEvent, maybeTriggerWeekStart, openSuddenModal,
+  buildInfoTopic, openInfo, openGiftModal, onGiveGift
 };
