@@ -45,7 +45,8 @@ const EFFECT_META = {
   stress:    { label: '压力', icon: '😮‍💨' },
   familyRel: { label: '家人亲密', icon: '🏠' },
   friendRel: { label: '朋友好感', icon: '🤝' },
-  mastery:   { label: '融会贯通', icon: '🎯' }
+  mastery:   { label: '融会贯通', icon: '🎯' },
+  pocket:    { label: '零花钱', icon: '🪙' }
 };
 
 const EFFECT_ORDER = ['knowledge', 'intel', 'body', 'eq', 'charm', 'will', 'pro', 'create', 'craft', 'biz', 'mood', 'stress', 'familyRel', 'friendRel'];
@@ -731,7 +732,13 @@ function ensureSystems(s) {
   if (typeof s.weekToast !== 'string') s.weekToast = '';
   for (const f of s.friends || []) if (!f.birthday) f.birthday = rollBirthday();
   if (!s.totals) s.totals = {};
-  for (const k of ['study', 'friend', 'family', 'place', 'hobby', 'gift', 'sudden']) if (typeof s.totals[k] !== 'number') s.totals[k] = 0;
+  for (const k of ['study', 'friend', 'family', 'place', 'hobby', 'gift', 'sudden', 'echo', 'dilemma', 'dilemmaChosen', 'dilemmaTimeout']) {
+    if (typeof s.totals[k] !== 'number') s.totals[k] = 0;
+  }
+  // 伏笔与每周两难（v13）
+  if (!Array.isArray(s.foreshadows)) s.foreshadows = [];
+  if (s.dilemma === undefined) s.dilemma = null;
+  if (!Array.isArray(s.recentDilemmas)) s.recentDilemmas = [];
   return s;
 }
 
@@ -882,6 +889,9 @@ function createInitialState(birth) {
     giftWeek: {},                                  // 朋友 id → 周 key（每人每周只能送一次礼物）
     familyGiftWeek: '',                            // 本周是否给家人送过礼物
     chain: null,                                   // 进行中的连续事件：{ id, step }
+    foreshadows: [],                               // 埋下的伏笔：[{ id, icon, title, plantedWeek, plantedTurn, dueTurn, friendId }]
+    dilemma: null,                                 // 本周两难：{ id, icon, title, desc, options, chosen, weekKey }
+    recentDilemmas: [],                            // 最近出过的两难模板 id（短期不重复）
     weekToast: '',                                 // 触发突发事件时暂存的周提示，事件结束后再弹
     lastSuddenGrade: 0,
     lastSuddenWeek: 0,
@@ -891,7 +901,7 @@ function createInitialState(birth) {
     history: [],
     exams: [],
     recentEvents: [],
-    totals: { study: 0, friend: 0, family: 0, place: 0, hobby: 0, gift: 0, sudden: 0 },
+    totals: { study: 0, friend: 0, family: 0, place: 0, hobby: 0, gift: 0, sudden: 0, echo: 0, dilemma: 0, dilemmaChosen: 0, dilemmaTimeout: 0 },
     mastery: 0,
     introDone: false,
     finished: false,
@@ -1131,6 +1141,12 @@ function maybeTriggerWeekStart() {
     }
     s.chain = null; // 接不上就结束这条链，回到正常流程
   }
+  // 伏笔回响：到期的伏笔优先于随机突发事件（不耗体力）
+  const dueEcho = echoDue(s);
+  if (dueEcho) {
+    openEchoModal(dueEcho);
+    return true;
+  }
   if (Math.random() >= suddenChance(s)) return false;
   const picked = pickSudden(s);
   if (!picked) return false;
@@ -1139,6 +1155,176 @@ function maybeTriggerWeekStart() {
   s.recentEvents.push(picked.e.id);
   if (s.recentEvents.length > 14) s.recentEvents.splice(0, s.recentEvents.length - 14);
   openSuddenModal(picked.e, picked.ctx);
+  return true;
+}
+
+/* ==========================================================================
+   伏笔与回响（v13）
+   - 选项上写 foreshadow: 'id'，选择后会先埋下伏笔（写入 state.foreshadows）
+   - dueTurn（绝对周数）到期后，在周初自动弹出对应的 ECHO_EVENTS（不耗体力）
+   - 同一条伏笔同时只留一条；最多同时留 2 条，避免回响太密
+   ========================================================================== */
+function absTurn(s) { return (s.grade - 1) * WEEKS_PER_GRADE + (s.week - 1); }
+function foreshadowMeta(id) { return (typeof FORESHADOW_META !== 'undefined' && FORESHADOW_META[id]) || null; }
+function echoEventFor(fid) {
+  return (typeof ECHO_EVENTS !== 'undefined' ? ECHO_EVENTS : []).find(e => e.foreshadow === fid) || null;
+}
+
+function plantForeshadow(s, id, opts) {
+  const meta = foreshadowMeta(id);
+  if (!s || !meta) return null;
+  if (!Array.isArray(s.foreshadows)) s.foreshadows = [];
+  if (s.foreshadows.length >= 2) return null;
+  if (s.foreshadows.some(f => f.id === id)) return null;
+  const delay = meta.delay || [2, 4];
+  const now = absTurn(s);
+  const rec = {
+    id,
+    icon: meta.icon || '🔖',
+    title: meta.title || '一条伏笔',
+    plantedWeek: weekKey(s),
+    plantedTurn: now,
+    dueTurn: now + randInt(delay[0], delay[1]),
+    friendId: (opts && opts.friendId) || null
+  };
+  s.foreshadows.push(rec);
+  if (s.totals) s.totals.foreshadow = (s.totals.foreshadow || 0) + 1;
+  return rec;
+}
+
+/** 找到一条到期（或已就绪）的伏笔，返回 { f, ev, ctx }；数据失效的伏笔顺手清掉 */
+function echoDue(s) {
+  if (!s || !Array.isArray(s.foreshadows) || !s.foreshadows.length) return null;
+  const now = absTurn(s);
+  const due = s.foreshadows.filter(f => now >= f.dueTurn).sort((a, b) => a.dueTurn - b.dueTurn);
+  for (const f of due) {
+    const ev = echoEventFor(f.id);
+    if (!ev) { s.foreshadows = s.foreshadows.filter(x => x.id !== f.id); continue; }
+    const ctx = {};
+    if (ev.needsFriend) {
+      let fr = f.friendId ? (s.friends || []).find(x => x.id === f.friendId) : null;
+      if (!fr) fr = (s.friends || [])[0] || null;
+      if (!fr) continue;                 // 暂时没有朋友：伏笔留着，等有了再回响
+      ctx.friend = fr;
+    }
+    if (!safeWhen(ev, s, ctx)) continue; // 条件不满足：留到以后
+    return { f, ev, ctx };
+  }
+  return null;
+}
+
+function openEchoModal(due) {
+  const s = state;
+  const f = due.f, ev = due.ev;
+  s.foreshadows = (s.foreshadows || []).filter(x => x.id !== f.id);
+  s.totals.echo = (s.totals.echo || 0) + 1;
+  const fm = foreshadowMeta(f.id) || {};
+  const ctx = Object.assign({ parent: s.family && s.family.singleParent ? '妈妈' : '爸妈' }, due.ctx || {});
+  pending = {
+    kind: 'event', event: ev, ctx, phase: 'intro',
+    sourceType: 'echo', cost: 0, isIntro: false, isEcho: true,
+    echoId: f.id, echoTitle: f.title || fm.title || '之前埋下的伏笔'
+  };
+  renderEventModal();
+}
+
+/* ==========================================================================
+   每周两难（v13）
+   - 每周生成一个：state.dilemma = { id, icon, title, desc, options, chosen, weekKey }
+   - 选项互斥：选一个即得其一失其一；也可埋下伏笔 / 调整零花钱
+   - 到周末还没选：两头落空（心情↓ 压力↑ 学业↓），记入本周足迹
+   ========================================================================== */
+function pickDilemma(s) {
+  if (!s || typeof DILEMMA_TEMPLATES === 'undefined') return null;
+  const recent = new Set((s.recentDilemmas || []).slice(-6));
+  const cands = [];
+  for (const tpl of DILEMMA_TEMPLATES) {
+    if (tpl.minGrade != null && s.grade < tpl.minGrade) continue;
+    if (tpl.maxGrade != null && s.grade > tpl.maxGrade) continue;
+    try {
+      if (tpl.when && !tpl.when(s)) continue;
+      const inst = tpl.build ? tpl.build(s) : null;
+      if (!inst || !Array.isArray(inst.options) || inst.options.length < 2) continue;
+      if (!inst.title || !inst.desc) continue;
+      if (!inst.options.every(o => o && o.label && o.result && o.effects)) continue;
+      cands.push({ tpl, inst });
+    } catch (err) { /* 单个模板异常不影响其它模板 */ }
+  }
+  if (!cands.length) return null;
+  let pool = cands.filter(x => !recent.has(x.tpl.id));
+  if (!pool.length) pool = cands;
+  const chosen = weightedPick(pool, pool.map(x => x.tpl.weight || 8));
+  const d = Object.assign({}, chosen.inst, {
+    id: chosen.tpl.id,
+    icon: chosen.inst.icon || chosen.tpl.icon || '⚖️',
+    weekKey: weekKey(s),
+    chosen: null
+  });
+  s.recentDilemmas = (s.recentDilemmas || []).concat(d.id).slice(-8);
+  s.totals.dilemma = (s.totals.dilemma || 0) + 1;
+  return d;
+}
+
+function newDilemma(s) {
+  if (!s) return null;
+  const d = pickDilemma(s);
+  s.dilemma = d;
+  return d;
+}
+
+function settleDilemmaTimeout(s) {
+  if (!s || !s.dilemma || s.dilemma.chosen) return null;
+  const d = s.dilemma;
+  const diffs = applyEffects({ mood: -3, stress: 3, knowledge: -2 }, { sourceType: 'dilemma' });
+  if (!Array.isArray(s.weekLog)) s.weekLog = [];
+  s.weekLog.push({
+    type: 'dilemma', eventId: d.id, icon: d.icon,
+    title: `犹豫不决：${d.title}`,
+    summary: '两边都想顾，结果两边都没顾上。下周别再拖啦。',
+    diffs, valence: -1
+  });
+  s.totals.dilemmaTimeout = (s.totals.dilemmaTimeout || 0) + 1;
+  s.dilemma = null;
+  return { title: d.title };
+}
+
+/** 点选本周两难中的一个选项（只能选一次；不弹窗，结果就地显示在两难卡上） */
+function onDilemmaChoose(idx) {
+  const s = state;
+  if (!s || !s.dilemma || s.dilemma.chosen) return false;
+  if (pending) return false;
+  const d = s.dilemma;
+  const opt = d.options[idx];
+  if (!opt) return false;
+  const friend = opt.friendId ? (s.friends || []).find(f => f.id === opt.friendId) || null : null;
+  const diffs = applyEffects(opt.effects || {}, { sourceType: 'dilemma', friend });
+  let pocketDelta = 0;
+  if (opt.pocket) {
+    const before = s.pocket || 0;
+    s.pocket = clamp(before + opt.pocket, 0, 999);
+    pocketDelta = s.pocket - before;
+    if (pocketDelta) diffs.push(makeDiff('pocket', pocketDelta));
+  }
+  let planted = null;
+  if (opt.foreshadow) planted = plantForeshadow(s, opt.foreshadow, { friendId: friend ? friend.id : null });
+  const ctx = { friend, parent: s.family && s.family.singleParent ? '妈妈' : '爸妈' };
+  const resultText = fmt(opt.result || '', ctx);
+  d.chosen = {
+    idx, label: opt.label, result: resultText, diffs,
+    planted: planted ? { icon: planted.icon, title: planted.title } : null
+  };
+  s.totals.dilemmaChosen = (s.totals.dilemmaChosen || 0) + 1;
+  if (!Array.isArray(s.weekLog)) s.weekLog = [];
+  s.weekLog.push({
+    type: 'dilemma', eventId: d.id, icon: d.icon,
+    title: `两难抉择：${d.title}`,
+    summary: brief(resultText, 46),
+    diffs, valence: 0
+  });
+  renderGame();
+  saveGame();
+  if (planted) showToast(`⚖️ 已做出选择 · 🔖 埋下伏笔：${planted.title}`);
+  else showToast('⚖️ 已做出选择');
   return true;
 }
 
@@ -1379,7 +1565,7 @@ function buildReaction(score, s) {
 /* ==========================================================================
    存档
    ========================================================================== */
-const SAVE_VERSION = 6;
+const SAVE_VERSION = 7;
 function saveGame() {
   try {
     if (!state || !state.introDone || state.finished) return;
@@ -1459,6 +1645,7 @@ function continueGame() {
   closeModal();
   showScreen('game');
   if (!state.wish && !state.wishCooldown) newWish(state);
+  if (!state.dilemma && state.introDone) newDilemma(state);
   state.weekToast = '';
   renderGame();
   showToast('欢迎回来，继续你的人生');
@@ -1602,20 +1789,20 @@ function onChoose(idx) {
     const success = Math.random() < chance;
     const branch = success ? g.success : g.fail;
     pending.gamble = { success, chance, statName: gambleStatLabel(g) };
-    finalizeEvent(branch.effects, branch.result, branch.chain || ch.chain, ch.meta);
+    finalizeEvent(branch.effects, branch.result, branch.chain || ch.chain, ch.meta, branch.foreshadow || ch.foreshadow || ev.foreshadow);
     return;
   }
-  finalizeEvent(ch.effects, ch.result, ch.chain, ch.meta);
+  finalizeEvent(ch.effects, ch.result, ch.chain, ch.meta, ch.foreshadow || ev.foreshadow);
 }
 
 function onReveal() {
   if (!pending || pending.kind !== 'event' || pending.phase !== 'intro') return;
   const ev = pending.event;
   if (!ev.auto) return;
-  finalizeEvent(ev.effects, ev.result, ev.chain, ev.meta);
+  finalizeEvent(ev.effects, ev.result, ev.chain, ev.meta, ev.foreshadow);
 }
 
-function finalizeEvent(effects, resultText, chainSpec, meta) {
+function finalizeEvent(effects, resultText, chainSpec, meta, foreshadowId) {
   const s = state;
   const diffs = applyEffects(effects, {
     sourceType: pending.sourceType,
@@ -1629,6 +1816,8 @@ function finalizeEvent(effects, resultText, chainSpec, meta) {
   pending.newFriend = null;
   pending.friendBonus = 0;
   pending.pocketBonus = 0;
+  pending.plantedForeshadow = null;
+  pending.echoResolved = null;
 
   // 连续事件链：由选项决定下一步（step 0 或不写 → 结束）
   if (chainSpec && chainSpec.id) {
@@ -1658,6 +1847,15 @@ function finalizeEvent(effects, resultText, chainSpec, meta) {
         s.pocket = Math.min(999, (s.pocket || 0) + meta.pocketBonus);
         pending.pocketBonus = meta.pocketBonus;
       }
+    }
+    // 伏笔：选择埋下的后续（几周后会有回响）
+    if (foreshadowId) {
+      const planted = plantForeshadow(s, foreshadowId, { friendId: pending.ctx.friend ? pending.ctx.friend.id : null });
+      if (planted) pending.plantedForeshadow = planted;
+    }
+    if (pending.isEcho) {
+      const fm = foreshadowMeta(pending.echoId) || {};
+      pending.echoResolved = { icon: fm.icon || '🔖', title: pending.echoTitle || fm.title || '之前埋下的伏笔' };
     }
     const fullText = fmt(resultText, pending.ctx);
     s.weekLog.push({
@@ -1691,18 +1889,19 @@ function finalizeEvent(effects, resultText, chainSpec, meta) {
 function onContinueEvent() {
   if (!pending || pending.kind !== 'event' || pending.phase !== 'outcome') return;
   const wasIntro = !!pending.isIntro;
-  const wasSudden = !!pending.isSudden;
+  const wasStart = !!pending.isSudden || !!pending.isEcho;
   pending = null;
   closeModal();
 
   if (wasIntro) {
     state.introDone = true;
     if (!state.wish) newWish(state);
+    if (!state.dilemma) newDilemma(state);
     renderGame();
     saveGame();
     showToast('一年级开学啦，第一周开始 ⚡');
     if (typeof maybeShowOnboarding === 'function') maybeShowOnboarding();
-  } else if (wasSudden) {
+  } else if (wasStart) {
     // 突发事件结束：把被事件让位的周提示补上
     renderGame();
     const msg = state.weekToast || '';
@@ -1762,6 +1961,10 @@ function maybeFallSick(s) {
 function onEndWeek() {
   if (!state || pending) return;
   const s = state;
+  // 本周两难还没选：拖到周末两头落空
+  const missedDilemma = settleDilemmaTimeout(s);
+  const missedNote = missedDilemma ? ' · ⚖️ 两难没来得及选，两头落空' : '';
+  s.dilemma = null; // 进入下一周：清掉上周（无论选没选）的两难，稍后生成新的
 
   if (s.week < WEEKS_PER_GRADE) {
     // ---- 心愿结算：到期没满足 → 压力大增、心情大降，还可能憋出情绪 ----
@@ -1835,6 +2038,12 @@ function onEndWeek() {
       const nw = newWish(s);
       if (nw) newWishTitle = ` · 新的心愿：${nw.icon} ${nw.title}`;
     }
+    // 新的一周：新的两难（每周一个「只能选一样」的抉择）
+    let dilemmaNote = '';
+    if (!s.dilemma) {
+      const nd = newDilemma(s);
+      if (nd) dilemmaNote = ' · ⚖️ 新的两难等着你';
+    }
     // 这周谁过生日（自己生日会触发生日事件，不在这里提示）
     const bdayWho = [];
     if (!(s.birthday && s.birthday.week === s.week)) {
@@ -1852,7 +2061,7 @@ function onEndWeek() {
       : `第 ${s.week} 周开始 · 体力回满，压力 -${rec}${extra}`;
     if (allow > 0) msg += ` · 零花钱 +${allow}元`;
     if (notes.length) msg += ' · ' + notes.join(' · ');
-    msg += newWishTitle;
+    msg += newWishTitle + dilemmaNote + missedNote;
     s.weekToast = msg;
     const hasSudden = maybeTriggerWeekStart();
     if (!hasSudden) { s.weekToast = ''; showToast(msg); }
@@ -1975,9 +2184,11 @@ function onExamContinue() {
   state.weekLog = [];
   state.recentEvents = [];
   state.chain = null;          // 连续事件不跨学年
+  state.dilemma = null;        // 新学期换新的两难
   state.stats.knowledge = 0;
   state.mastery = 0;
   newWish(state);
+  newDilemma(state);
 
   renderGame();
   showScreen('game');
@@ -2088,6 +2299,7 @@ function buildGraduation(s) {
   if ((totals.hobby || 0) >= 8) addTag('🎨', '小有才艺');
   if ((totals.gift || 0) >= 5) addTag('🎁', '送礼小达人');
   if ((totals.sudden || 0) >= 10) addTag('⚡', '故事收集者');
+  if ((totals.echo || 0) >= 3) addTag('🔖', '凡事有回响');
   if ((totals.study || 0) >= 30) addTag('📖', '课桌前的钉子户');
   if ((totals.place || 0) >= 18) addTag('🗺️', '闲不住的探索家');
   if ((totals.family || 0) >= 16) addTag('🍚', '顾家小能手');

@@ -66,7 +66,7 @@ const STUDY_EVENTS = [
     id: 'study_group', type: 'study', title: '小组手抄报', icon: '🎨', weight: 9, minGrade: 2, maxGrade: 6,
     desc: '老师布置了小组作业，要一起完成一张手抄报。组里有人想画画，有人想写字，还有人只想玩。',
     choices: [
-      { text: '主动扛起最麻烦的排版和写字', hint: '学业↑↑ 智力↑ 毅力↑ 心情↓ 压力↑', effects: { knowledge: 7, intel: 1, will: 1, mood: -2, stress: 3 }, result: '你画格子、抄标题、调整布局，忙得满头大汗。手抄报交上去，老师把它贴在了教室后墙最中间。' },
+      { text: '主动扛起最麻烦的排版和写字', hint: '学业↑↑ 智力↑ 毅力↑ 心情↓ 压力↑', effects: { knowledge: 7, intel: 1, will: 1, mood: -2, stress: 3 }, foreshadow: 'art_show', result: '你画格子、抄标题、调整布局，忙得满头大汗。手抄报交上去，老师把它贴在了教室后墙最中间。' },
       { text: '张罗分工，把大家哄着一起干', hint: '学业↑↑ 情商↑↑ 魅力↑ 压力↑', effects: { knowledge: 5, eq: 2, charm: 1, stress: 1 }, result: '你把任务一项项分好，连最想玩的同学也领到了涂色的活儿。大家边做边聊，居然提前完成了。只是协调这一圈人，比你自己画还费神。' },
       { text: '随便画两笔，把活儿推给组里最勤快的人', hint: '学业↑ 心情↑ 压力↓ 魅力↓', effects: { knowledge: 2, mood: 2, stress: -2, charm: -1 }, result: '你早早交了差，溜到走廊上晒太阳。手抄报最后得了奖，署名里也有你，可组员看你的眼神都有点微妙。' }
     ]
@@ -94,7 +94,7 @@ const STUDY_EVENTS = [
     id: 'study_stage_read', type: 'study', title: '上台朗读', icon: '🎤', weight: 8, minGrade: 1, maxGrade: 6,
     desc: '语文课要轮流上台朗读课文。轮到你了，台下几十双眼睛齐刷刷看过来，你的手心开始冒汗。',
     choices: [
-      { text: '深吸一口气，大声读完', hint: '成了：学业↑ 魅力↑↑ 心情↑ ｜ 砸了：学业↑ 心情↓ 压力↑', gamble: { stat: 'charm', base: 0.55, span: 0.015, success: { effects: { knowledge: 7, charm: 2, mood: 3, stress: 1 }, result: '你的声音从发抖到平稳，越读越顺。读到最后一段，教室里安静极了，然后老师带头鼓起了掌。' }, fail: { effects: { knowledge: 4, mood: -2, stress: 3, charm: -1 }, result: '读到一半你念错了一个字，台下有人笑出了声。你涨红了脸，磕磕绊绊念完，逃一样地跑回了座位。' } } },
+      { text: '深吸一口气，大声读完', hint: '成了：学业↑ 魅力↑↑ 心情↑ ｜ 砸了：学业↑ 心情↓ 压力↑', gamble: { stat: 'charm', base: 0.55, span: 0.015, success: { effects: { knowledge: 7, charm: 2, mood: 3, stress: 1 }, foreshadow: 'broadcast', result: '你的声音从发抖到平稳，越读越顺。读到最后一段，教室里安静极了，然后老师带头鼓起了掌。' }, fail: { effects: { knowledge: 4, mood: -2, stress: 3, charm: -1 }, result: '读到一半你念错了一个字，台下有人笑出了声。你涨红了脸，磕磕绊绊念完，逃一样地跑回了座位。' } } },
       { text: '先讲个小笑话暖场，再开始读', hint: '学业↑ 魅力↑ 情商↑ 心情↑ 压力↑', effects: { knowledge: 5, charm: 1, eq: 1, mood: 2, stress: 1 }, result: '笑话有点冷，但全班还是笑了。气氛一松，你顺势读了下去，居然意外地流利。' },
       { text: '捂着肚子：“老师，我有点不舒服……”', hint: '学业↑ 心情↑ 压力↓ 魅力↓', effects: { knowledge: 2, mood: 1, stress: -2, charm: -1 }, result: '老师让你趴在桌上休息。你逃过了上台，可听着别人一个个朗读完，心里有点不是滋味。下课后，同桌问你：“你脸怎么不白了？”' }
     ]
@@ -147,7 +147,7 @@ const FRIEND_EVENTS = [
     when: (s, c) => c.friend.relation >= 45,
     desc: '{friend}凑到你耳边，神秘兮兮地说：“我告诉你一个秘密，你千万不能告诉别人……”',
     choices: [
-      { text: '认真听完，并保证守口如瓶', hint: '好感↑↑ 情商↑ 心情↑ 压力↑', effects: { friendRel: 7, eq: 1, mood: 2, stress: 1 }, result: '你郑重地点了点头。{friend}松了口气，看你的眼神都变得更信任了。只是替人守着秘密，心里总像揣了只小兔子。' },
+      { text: '认真听完，并保证守口如瓶', hint: '好感↑↑ 情商↑ 心情↑ 压力↑', effects: { friendRel: 7, eq: 1, mood: 2, stress: 1 }, foreshadow: 'secret_kept', result: '你郑重地点了点头。{friend}松了口气，看你的眼神都变得更信任了。只是替人守着秘密，心里总像揣了只小兔子。' },
       { text: '说：“那你先听我的秘密。”', hint: '好感↑ 心情↑↑ 压力↓', effects: { friendRel: 4, mood: 3, stress: -2 }, result: '你们交换了各自的小秘密，像两个守着宝藏的小海盗，还拉了勾。把自己的心事说出口，你反倒觉得轻松了不少。' },
       { text: '转头把这个秘密当笑话讲给别人听', hint: '好感↓↓ 情商↑ 魅力↑ 心情↑ 压力↓', effects: { friendRel: -9, eq: 1, charm: 1, mood: 3, stress: -1 }, result: '秘密像长了翅膀一样传遍了全班，围着你听的人笑成一团，你也跟着笑。只有{friend}红着眼睛看了你一眼，一个字都没说。' }
     ]
@@ -156,7 +156,7 @@ const FRIEND_EVENTS = [
     id: 'friend_homework', type: 'friend', title: '作业救急', icon: '📝', weight: 8, minGrade: 1, maxGrade: 6, valence: 0,
     desc: '放学前，{friend}苦着脸把作业本推到你面前：“这道题我盯了十分钟，一个字都写不出来。救救我！”',
     choices: [
-      { text: '耐着性子，一步一步讲给TA听', hint: '好感↑↑ 学业↑ 毅力↑ 心情↓ 压力↑', effects: { friendRel: 5, knowledge: 3, will: 1, mood: -1, stress: 1 }, result: '你讲得口干舌燥，{friend}终于一拍脑门：“懂了！”看着TA的作业本写满算式，你居然也有点成就感，就是放学晚了半小时。' },
+      { text: '耐着性子，一步一步讲给TA听', hint: '好感↑↑ 学业↑ 毅力↑ 心情↓ 压力↑', effects: { friendRel: 5, knowledge: 3, will: 1, mood: -1, stress: 1 }, foreshadow: 'friend_favor', result: '你讲得口干舌燥，{friend}终于一拍脑门：“懂了！”看着TA的作业本写满算式，你居然也有点成就感，就是放学晚了半小时。' },
       { text: '把本子一推：“拿去抄吧。”', hint: '好感↑↑ 心情↑ 压力↓ 毅力↓', effects: { friendRel: 4, mood: 2, stress: -2, will: -1 }, result: '{friend}千恩万谢地抄了起来。你收拾书包时总觉得哪里不太对，但看TA如释重负的样子，也没再多想。' },
       { text: '“我也不会，走，一起去问老师！”', hint: '学业↑ 好感↑ 情商↑ 压力↑', effects: { friendRel: 3, knowledge: 4, eq: 1, stress: 1 }, result: '你们俩抱着作业本堵在办公室门口，老师哭笑不得地讲了两遍。回教室的路上，{friend}说：“以后不会的题，咱俩都来问！”' }
     ]

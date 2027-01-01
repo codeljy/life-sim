@@ -1493,3 +1493,82 @@ button.info-btn:hover { filter: brightness(.95); text-decoration: underline dott
   .vitals-bar .state-meter .bar { height: 6px; flex: 1; min-width: 24px; }
   .vitals-bar .state-meter b { width: auto; min-width: 18px; font-size: 11.5px; }
 }
+
+
+/* ==========================================================================
+   每周两难 + 伏笔条（v13）
+   ========================================================================== */
+.dilemma-card {
+  margin-top: 15px;
+  border-left: 4px solid rgba(194, 135, 39, .78);
+  background: linear-gradient(135deg, rgba(255, 251, 240, .98), rgba(249, 236, 208, .42));
+}
+.dilemma-card.done { border-left-color: rgba(92, 136, 108, .72); background: var(--paper); }
+.dilemma-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.dilemma-status {
+  padding: 2px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; white-space: nowrap;
+}
+.dilemma-status.pending { color: #8a5a1c; background: rgba(249, 236, 208, .95); border: 1px solid rgba(194, 135, 39, .34); }
+.dilemma-status.done { color: #34604a; background: rgba(222, 240, 226, .95); border: 1px solid rgba(92, 136, 108, .4); }
+.dilemma-title { display: flex; align-items: baseline; gap: 7px; margin-bottom: 4px; }
+.dilemma-title > span { font-size: 20px; line-height: 1.1; flex: none; }
+.dilemma-title b { font-size: 15px; font-weight: 900; letter-spacing: .02em; color: var(--ink); }
+.dilemma-desc { margin: 0 0 9px; font-size: 12px; line-height: 1.65; color: var(--ink-soft); }
+.dilemma-options { display: flex; flex-direction: column; gap: 7px; }
+.dilemma-opt {
+  display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; cursor: pointer;
+  padding: 9px 11px; border-radius: 11px;
+  background: var(--paper); border: 1px solid rgba(140, 115, 80, .2);
+  color: var(--ink); font-family: inherit; transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+}
+.dilemma-opt:hover, .dilemma-opt:focus-visible {
+  border-color: rgba(194, 135, 39, .7); box-shadow: 0 3px 10px rgba(84, 65, 40, .09);
+  transform: translateY(-1px); outline: none;
+}
+.dilemma-key {
+  flex: none; width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center;
+  font-size: 11px; font-weight: 900; color: #8a5a1c; background: rgba(249, 236, 208, .95);
+}
+.dilemma-opt-body { flex: 1; min-width: 0; }
+.dilemma-opt-body b { display: block; font-size: 12.5px; font-weight: 800; line-height: 1.45; }
+.dilemma-opt-body small { display: block; margin-top: 2px; font-size: 10.5px; line-height: 1.5; color: var(--ink-faint); }
+.dilemma-arrow { flex: none; color: var(--sun-deep); font-size: 13px; font-weight: 900; }
+.dilemma-foot { margin-top: 8px; font-size: 10.5px; line-height: 1.55; color: var(--ink-faint); }
+.dilemma-picked {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 7px 0 4px;
+  font-size: 11.5px; line-height: 1.55;
+}
+.dilemma-picked span { font-size: 10.5px; font-weight: 700; color: var(--ink-faint); }
+.dilemma-picked b { font-weight: 900; color: #7a4b1d; }
+.dilemma-result { margin: 3px 0 0; font-size: 11.5px; line-height: 1.65; color: var(--ink-soft); }
+.dilemma-plant {
+  margin-top: 8px; padding: 6px 9px; border-radius: 9px;
+  font-size: 11px; line-height: 1.55; color: #634665;
+  background: rgba(239, 230, 240, .85); border: 1px dashed rgba(122, 90, 125, .42);
+}
+.dilemma-plant b { font-weight: 800; }
+
+.foreshadow-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px;
+  margin: 10px 0 -3px; padding: 7px 11px; border-radius: 12px;
+  background: rgba(239, 230, 240, .5); border: 1px dashed rgba(122, 90, 125, .3);
+}
+.fs-kicker { font-size: 11px; font-weight: 800; color: var(--plum); flex: none; }
+.fs-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.fs-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 700; color: #634665;
+  background: rgba(255, 253, 248, .88); border: 1px solid rgba(122, 90, 125, .22);
+}
+.fs-chip em { font-style: normal; font-size: 9.5px; font-weight: 800; color: #8c6a90; }
+
+.outcome-banner.echo-resolved { color: #634665; background: rgba(239, 230, 240, .9); border: 1px dashed rgba(122, 90, 125, .45); }
+.outcome-banner.foreshadow { color: #634665; background: rgba(239, 230, 240, .9); border: 1px dashed rgba(122, 90, 125, .45); }
+
+@media (max-width: 640px) {
+  .dilemma-card { padding: 11px 12px 12px; }
+  .dilemma-title b { font-size: 14px; }
+  .dilemma-opt { padding: 8px 9px; gap: 7px; }
+  .dilemma-opt-body b { font-size: 12px; }
+  .foreshadow-bar { padding: 6px 9px; }
+}

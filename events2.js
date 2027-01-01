@@ -111,7 +111,7 @@ const FAMILY_EVENTS = [
     choices: [
       { text: '撸起袖子，把自己的房间收拾干净', hint: '亲密↑↑ 毅力↑↑ 心情↑ 压力↑', effects: { familyRel: 4, will: 2, mood: 1, stress: 1 }, result: '你把书桌、床底和衣柜整理得井井有条，还翻出了失踪半年的橡皮。看着焕然一新的房间，心情都亮堂了。' },
       { text: '随便糊弄两下，躲回房间', hint: '亲密↓ 心情↑ 压力↓', effects: { familyRel: -2, mood: 2, stress: -2 }, result: '你拿着抹布在桌角画了几个圈就溜了。中午的鸡腿，自然也没你的份。' },
-      { text: '主动帮大人擦窗户', hint: '亲密↑↑ 魅力↑ 心情↑ 压力↑', effects: { familyRel: 5, charm: 1, mood: 2, stress: 1 }, result: '你踩着小板凳，把窗户擦得能照出人影，胳膊酸得抬不起来。大人兑现承诺，把最大的鸡腿夹给了你。' }
+      { text: '主动帮大人擦窗户', hint: '亲密↑↑ 魅力↑ 心情↑ 压力↑', effects: { familyRel: 5, charm: 1, mood: 2, stress: 1 }, foreshadow: 'family_promise', result: '你踩着小板凳，把窗户擦得能照出人影，胳膊酸得抬不起来。大人兑现承诺，把最大的鸡腿夹给了你。' }
     ]
   }
 ];
@@ -273,8 +273,8 @@ const PLACE_EVENTS = [
     id: 'store_share', type: 'place', place: 'store', title: '忘带钱的小朋友', icon: '🍬', weight: 8, minGrade: 1, maxGrade: 6, valence: 0,
     desc: '你买零食时，发现旁边有个低年级的小朋友忘带钱了，正眼巴巴地看着货架上的棒棒糖。',
     choices: [
-      { text: '多买一根，分给TA', hint: '魅力↑↑ 情商↑ 心情↑', effects: { charm: 2, eq: 1, mood: 2 }, result: '小朋友接过棒棒糖，响亮地说了声“谢谢”。你叼着自己的那根，觉得今天的糖格外甜，就是自己的零食少了一样。' },
-      { text: '借TA一块钱，让TA明天还', hint: '情商↑↑ 魅力↑ 心情↑ 压力↑', effects: { eq: 2, charm: 1, mood: 2, stress: 1 }, result: '第二天一早，小朋友真的在教室门口等你，把一枚还带着体温的硬币放到你手心里，还塞给你一颗糖。你一晚上没睡好，怕TA忘了，又怕TA真来。' },
+      { text: '多买一根，分给TA', hint: '魅力↑↑ 情商↑ 心情↑', effects: { charm: 2, eq: 1, mood: 2 }, foreshadow: 'kind_return', result: '小朋友接过棒棒糖，响亮地说了声“谢谢”。你叼着自己的那根，觉得今天的糖格外甜，就是自己的零食少了一样。' },
+      { text: '借TA一块钱，让TA明天还', hint: '情商↑↑ 魅力↑ 心情↑ 压力↑', effects: { eq: 2, charm: 1, mood: 2, stress: 1 }, foreshadow: 'kind_return', result: '第二天一早，小朋友真的在教室门口等你，把一枚还带着体温的硬币放到你手心里，还塞给你一颗糖。你一晚上没睡好，怕TA忘了，又怕TA真来。' },
       { text: '攥紧零花钱，只给自己买', hint: '心情↑ 压力↓ 魅力↓', effects: { mood: 3, stress: -1, charm: -1 }, result: '你付了钱走出小卖部，身后传来小朋友吸鼻子的声音。你脚步顿了一下，还是没有回头，只是手里的辣条好像没那么香了。' }
     ]
   },
@@ -376,7 +376,7 @@ const HOBBY_EVENTS = [
     id: 'hobby_draw_copy', type: 'hobby', hobby: 'draw', title: '临摹插画', icon: '🖍️', weight: 10, minGrade: 1, maxGrade: 6, valence: 0,
     desc: '画本摊在桌上，你盯着图画书里那幅插画，心里有点痒：要不要照着画一张？',
     choices: [
-      { text: '一笔一笔照着临摹，连阴影也画上', hint: '魅力↑ 毅力↑ 心情↑ 压力↓ 学业↓', effects: { charm: 1, will: 1, mood: 2, stress: -1, knowledge: -2 }, result: '你擦了又画，画了又擦，最后那张画居然真有了几分原图的样子。就是桌上的作业本，被你冷落了一下午。' },
+      { text: '一笔一笔照着临摹，连阴影也画上', hint: '魅力↑ 毅力↑ 心情↑ 压力↓ 学业↓', effects: { charm: 1, will: 1, mood: 2, stress: -1, knowledge: -2 }, foreshadow: 'art_show', result: '你擦了又画，画了又擦，最后那张画居然真有了几分原图的样子。就是桌上的作业本，被你冷落了一下午。' },
       { text: '不管像不像，画自己脑子里的画面', hint: '魅力↑ 心情↑↑ 压力↓ 毅力↓', effects: { charm: 1, mood: 4, stress: -2, will: -1 }, result: '你画了一只长着翅膀的鲸鱼，在云里游泳。没人看得懂这是什么，但你自己越画越起劲，心里轻快极了——就是静不下心做别的事了。' }
     ]
   },
@@ -384,7 +384,7 @@ const HOBBY_EVENTS = [
     id: 'hobby_draw_board', type: 'hobby', hobby: 'draw', title: '班级黑板报', icon: '🖼️', weight: 9, minGrade: 2, maxGrade: 6, valence: 0,
     desc: '老师说这期黑板报要换新，问谁愿意留下来帮忙。你是班里公认“会画两笔”的人。',
     choices: [
-      { text: '主动承包插画部分，留到天黑', hint: '魅力↑↑ 毅力↑ 心情↑ 压力↑ 学业↓', effects: { charm: 2, will: 1, mood: 2, stress: 1, knowledge: -2 }, result: '你踩着凳子画了整整一版向日葵，粉笔灰落了一头。第二天同学们围着黑板报看，老师还拍了照。就是昨晚的复习，一个字没看。' },
+      { text: '主动承包插画部分，留到天黑', hint: '魅力↑↑ 毅力↑ 心情↑ 压力↑ 学业↓', effects: { charm: 2, will: 1, mood: 2, stress: 1, knowledge: -2 }, foreshadow: 'art_show', result: '你踩着凳子画了整整一版向日葵，粉笔灰落了一头。第二天同学们围着黑板报看，老师还拍了照。就是昨晚的复习，一个字没看。' },
       { text: '只帮忙涂颜色，早点回家写作业', hint: '魅力↑ 心情↑ 压力↓ 学业↓', effects: { charm: 1, mood: 2, stress: -2, knowledge: -1 }, result: '你帮同学把边框涂得齐齐整整，又顺手帮着擦了回黑板。活不多，老师的表扬也没少你的，回家还赶上了作业。' }
     ]
   },
@@ -529,7 +529,7 @@ const SUDDEN_EVENTS = [
     title: '朋友抱着作业来求助', icon: '📝', weight: 9, minGrade: 1, maxGrade: 6, valence: 0,
     desc: '晚上刚吃完饭，{friend}抱着作业本来敲门，一脸不好意思：“这道题我算了半天都算不出来……你能给我讲讲吗？”',
     choices: [
-      { text: '拿出草稿纸，一道一道讲给TA听', hint: '学业↑ 朋友好感↑↑ 情商↑ 心情↓ 压力↑', effects: { knowledge: 3, friendRel: 3, eq: 1, mood: -1, stress: 1 }, result: '你讲得口干舌燥，{friend}听得直点头。讲第二遍时，你自己忽然也把那道题想得更透了。等把TA送走，已经比平时晚睡了一小时。' },
+      { text: '拿出草稿纸，一道一道讲给TA听', hint: '学业↑ 朋友好感↑↑ 情商↑ 心情↓ 压力↑', effects: { knowledge: 3, friendRel: 3, eq: 1, mood: -1, stress: 1 }, foreshadow: 'friend_favor', result: '你讲得口干舌燥，{friend}听得直点头。讲第二遍时，你自己忽然也把那道题想得更透了。等把TA送走，已经比平时晚睡了一小时。' },
       { text: '把自己的作业本借TA抄', hint: '朋友好感↑ 心情↑ 压力↓ 学业↓ 毅力↓', effects: { friendRel: 2, mood: 2, stress: -1, knowledge: -1, will: -1 }, result: '{friend}三下五除二抄完，千恩万谢地走了。你省了事，可心里清楚TA什么都没学会，自己也没好好复习。' },
       { text: '老实说：“我其实也不太会，明天一起问老师吧。”', hint: '学业↑ 朋友好感↑ 压力↓ 毅力↓', effects: { knowledge: 2, friendRel: 1, stress: -1, will: -1 }, result: '{friend}挠挠头：“那好吧。”第二天你俩真的在下课后把题拿去问了老师，被老师夸了一句“不会就问，好”。就是昨晚少了一次硬着头皮弄懂它的机会。' }
     ]
@@ -549,7 +549,7 @@ const SUDDEN_EVENTS = [
     title: '朋友要你保守秘密', icon: '🤫', weight: 8, minGrade: 2, maxGrade: 6, valence: 0,
     desc: '课间，{friend}把你拉到楼梯拐角，神秘兮兮地压低声音：“我跟你说个事，你千万别告诉别人……”',
     choices: [
-      { text: '认真听完，并且保证守口如瓶', hint: '朋友好感↑↑ 毅力↑ 压力↑↑', effects: { friendRel: 4, will: 1, stress: 2 }, result: '原来TA把家里的花瓶打碎了，一直没敢说。这个秘密压在你心里，接下来好几天你看见TA爸妈都心虚。但{friend}看你的眼神，明显更亲近了。' },
+      { text: '认真听完，并且保证守口如瓶', hint: '朋友好感↑↑ 毅力↑ 压力↑↑', effects: { friendRel: 4, will: 1, stress: 2 }, foreshadow: 'secret_kept', result: '原来TA把家里的花瓶打碎了，一直没敢说。这个秘密压在你心里，接下来好几天你看见TA爸妈都心虚。但{friend}看你的眼神，明显更亲近了。' },
       { text: '听完没忍住，转头告诉了同桌', hint: '魅力↑ 心情↑ 朋友好感↓↓', effects: { charm: 1, mood: 1, friendRel: -4 }, result: '消息像长了翅膀，不到一天就传遍了半个班。{friend}红着眼睛来问你，你支支吾吾说不出话。那天以后，TA再也没跟你说过心里话。' },
       { text: '劝TA：“真要是闯祸了，还是早点跟大人说吧。”', hint: '情商↑ 毅力↑ 朋友好感↑ 压力↑', effects: { eq: 2, will: 1, friendRel: 2, stress: 1 }, result: '{friend}纠结了一整个下午，放学还是主动跟家里坦白了。虽然挨了一顿说，但回来时松了口气：“说了反而踏实。”TA拍拍你：“谢啦，还是你会想办法。”' }
     ]
@@ -782,6 +782,78 @@ const SUDDEN_EVENTS = [
   }
 ];
 
+/* ---------- 伏笔回响（几周前埋下的选择，现在有了下文） ----------
+ * type: 'echo'，不耗体力，在周初自动触发（优先于随机突发事件）。
+ * foreshadow 指向 FORESHADOW_META 的 id；needsFriend 的回响会绑定埋下伏笔的那位朋友。
+ * 选项同样有得有失；也可以在选项上继续 foreshadow 埋下第二段伏笔。
+ */
+const ECHO_EVENTS = [
+  {
+    id: 'echo_art_show', type: 'echo', foreshadow: 'art_show', kindLabel: '伏笔回响', kindIcon: '🔖',
+    title: '走廊上的那幅画', icon: '🖼️', valence: 0, minGrade: 1, maxGrade: 6,
+    desc: '课间，美术老师把你叫到走廊。前几周你用心画的那张画，被贴在了展示栏最显眼的位置。老师笑着问：“要不要重画一张更好的，送去区里参加少儿画展？”',
+    choices: [
+      { text: '晚上熬夜重画一张，认真上色', hint: '魅力↑ 毅力↑ 心情↑ 压力↑ 学业↓', effects: { charm: 1, will: 1, mood: 2, stress: 2, knowledge: -2 }, foreshadow: 'art_result', result: '台灯下，你一笔一笔重新勾线、上色，橡皮屑落了一桌。画交上去的那天，老师仔细看了很久，点点头把它装进了牛皮纸信封。' },
+      { text: '把画取回来，夹进自己的画本', hint: '心情↑ 学业↑ 压力↓ 魅力↓', effects: { mood: 2, knowledge: 2, stress: -1, charm: -1 }, result: '你把画从展示栏上小心揭下来，夹进画本最里面那页。没有送去评选，可它安安静静地属于你，谁也别想弄丢。' }
+    ]
+  },
+  {
+    id: 'echo_art_result', type: 'echo', foreshadow: 'art_result', kindLabel: '伏笔回响', kindIcon: '🔖',
+    title: '区里的奖状', icon: '🏅', valence: 1, minGrade: 1, maxGrade: 6,
+    desc: '收发室送来一个牛皮纸信封，里面是一张区少儿画展的入选奖状，还有一行评语：“画面里有股不服输的劲儿。”',
+    choices: [
+      { text: '举着奖状一路跑回家给爸妈看', hint: '家人亲密↑↑ 魅力↑ 心情↑↑ 学业↓', effects: { familyRel: 3, charm: 1, mood: 4, knowledge: -1 }, result: '你一进门就把奖状举过了头顶。大人擦了擦手接过去，看了又看，最后把它贴在了冰箱最显眼的位置。那天晚上，你写作业都忍不住一直笑。' },
+      { text: '悄悄夹进画本，接着画下一张', hint: '毅力↑↑ 心情↑ 压力↓ 魅力↓', effects: { will: 2, mood: 2, stress: -1, charm: -1 }, result: '你把奖状和旧画夹在一起，又翻开了新的一页。没有到处炫耀，可握笔的时候，你觉得自己比以前稳多了。' }
+    ]
+  },
+  {
+    id: 'echo_secret', type: 'echo', foreshadow: 'secret_kept', needsFriend: true, kindLabel: '伏笔回响', kindIcon: '🔖',
+    title: '秘密好像传开了', icon: '🤫', valence: 0, minGrade: 1, maxGrade: 6,
+    desc: '不知怎么的，班里开始有人在传{friend}那件事。课间几个人凑在一起嘀咕，有人回头看了你一眼。{friend}站在教室门口，脸色有点发白，正望着你。',
+    choices: [
+      { text: '走过去说：“反正不是我传的。”', hint: '朋友好感↑↑ 毅力↑ 压力↑ 心情↓', effects: { friendRel: 5, will: 1, stress: 2, mood: -1 }, result: '你走到{friend}身边，声音不大却很清楚。{friend}盯了你一会儿，慢慢点了点头：“我信你。”那几个同学讪讪地散开了，你的心却还在怦怦跳。' },
+      { text: '先装作没看见，回头再私下解释', hint: '情商↑ 朋友好感↑ 压力↑ 心情↓', effects: { eq: 2, friendRel: 2, stress: 1, mood: -1 }, result: '你低头转开了视线。放学后你在楼梯口把事情原原本本讲了一遍，{friend}听得很认真，末了轻轻“嗯”了一声。误会解开了，只是中间那半天，两个人都很难熬。' },
+      { text: '被问得慌，顺口把知道的那点说了出来', hint: '魅力↑ 心情↑ 朋友好感↓↓ 毅力↓', effects: { charm: 1, mood: 2, friendRel: -6, will: -1 }, result: '话一出口你就想收回来。围着的同学一下子来了精神，{friend}在门口站了几秒，转身走了。那天以后，TA再没跟你分享过任何心事。' }
+    ]
+  },
+  {
+    id: 'echo_favor', type: 'echo', foreshadow: 'friend_favor', needsFriend: true, kindLabel: '伏笔回响', kindIcon: '🔖',
+    title: '轮到你值日', icon: '🧹', valence: 0, minGrade: 1, maxGrade: 6,
+    desc: '放学铃响，你被安排留下来值日，可肚子已经饿得咕咕叫。正发愁，{friend}拎着两把扫帚出现在门口：“上次你帮我讲题，这回换我帮你！”',
+    choices: [
+      { text: '两个人一起干，很快就扫完了', hint: '朋友好感↑↑ 心情↑↑ 压力↓ 学业↑ 毅力↓', effects: { friendRel: 4, mood: 3, stress: -2, knowledge: 2, will: -1 }, result: '你们一个扫地一个倒垃圾，边干边闹，十分钟就把教室收拾得干干净净。回家还赶上了看动画片——就是自己一个人干活的那股韧劲，好像差了点。' },
+      { text: '谢过TA，自己留下来把教室扫干净', hint: '毅力↑↑ 魅力↑ 朋友好感↑ 心情↓ 压力↑', effects: { will: 2, charm: 1, friendRel: 1, mood: -1, stress: 1 }, result: '你冲{friend}摆摆手：“我自己来就行。”等锁上门时天已经擦黑，胳膊有点酸，可看着亮堂堂的教室，心里有种说不出的踏实。' }
+    ]
+  },
+  {
+    id: 'echo_promise', type: 'echo', foreshadow: 'family_promise', kindLabel: '伏笔回响', kindIcon: '🔖',
+    title: '说好的周末', icon: '🎡', valence: 1, minGrade: 1, maxGrade: 6,
+    desc: '晚饭桌上，{parent}忽然提起几周前说好的事：“这周末，把之前答应你的兑现了。你想去哪儿，还是想要点什么？”你愣了一下，才想起那时候自己认认真真干活的样子。',
+    choices: [
+      { text: '去游乐园，疯玩一整天', hint: '心情↑↑↑ 家人亲密↑↑ 压力↓ 学业↓', effects: { mood: 5, familyRel: 3, stress: -2, knowledge: -2 }, result: '旋转木马、过山车、棉花糖，你玩到嗓子都喊哑了。回家的车上，你靠着大人的肩膀睡着了——作业是什么，明天再说吧。' },
+      { text: '把约定换成一套新画笔，自己在家练', hint: '学业↑↑ 毅力↑ 家人亲密↑ 心情↑', effects: { knowledge: 4, will: 1, familyRel: 2, mood: 1 }, result: '你抱着新画笔回了房间，一画就是一下午。大人本来还有点失落，晚饭时看你把画拿给TA看，又忍不住笑了：“行吧，也比出去疯强。”' }
+    ]
+  },
+  {
+    id: 'echo_broadcast', type: 'echo', foreshadow: 'broadcast', kindLabel: '伏笔回响', kindIcon: '🔖',
+    title: '广播站招人', icon: '📻', valence: 0, minGrade: 1, maxGrade: 6,
+    desc: '红领巾广播站要招小播音员。语文老师把你叫到办公室，笑着说：“上次你上台朗读，声音稳、有感情，要不要去试试？”',
+    choices: [
+      { text: '去试音，接下这个差事', hint: '魅力↑↑ 情商↑ 心情↑ 压力↑ 学业↓', effects: { charm: 2, eq: 1, mood: 3, stress: 2, knowledge: -2 }, result: '你对着话筒念了一段稿子，声音在空荡荡的广播室里回荡。第二天中午，全校都听见了你的声音。只是每天晚上要留校练稿，作业只能在灯光下赶。' },
+      { text: '婉拒老师，把时间留给功课', hint: '学业↑↑ 毅力↑ 压力↓ 魅力↓', effects: { knowledge: 4, will: 1, stress: -1, charm: -1 }, result: '你鞠了一躬说想先把成绩稳住。老师有点惋惜，还是拍了拍你的肩：“想好了就好。”那段时间你的作业写得格外工整——只是走廊里的广播响起时，你偶尔会回头听一会儿。' }
+    ]
+  },
+  {
+    id: 'echo_kind', type: 'echo', foreshadow: 'kind_return', kindLabel: '伏笔回响', kindIcon: '🔖',
+    title: '又遇见那个小朋友', icon: '🍭', valence: 1, minGrade: 1, maxGrade: 6,
+    desc: '放学路过小卖部，一个低年级的小朋友忽然跑到你面前，仰着脸看了半天：“你是不是上次帮我的人？这个给你！”说着把一颗攥得温热的糖塞进你手里。',
+    choices: [
+      { text: '收下糖，笑着摸摸TA的头', hint: '心情↑↑ 魅力↑ 情商↑ 压力↓', effects: { mood: 3, charm: 1, eq: 1, stress: -1 }, result: '你把糖剥开含进嘴里，甜味一直漫到心里。小朋友蹦蹦跳跳地跑远了，还回头冲你挥了挥手。原来随手的一点好，真的会绕回来。' },
+      { text: '把糖推回去：“你自己留着吃吧。”', hint: '毅力↑ 魅力↑ 情商↑ 心情↑', effects: { will: 1, charm: 1, eq: 1, mood: 1 }, result: '你笑着摆摆手，小朋友却更认真地又往你兜里一塞，转身就跑。你摸出那颗糖，站在夕阳里笑了好一会儿。' }
+    ]
+  }
+];
+
 /* ---------- 自己的生日（每学年一次，到生日那周强制触发） ---------- */
 const BIRTHDAY_SELF_EVENT = {
   id: 'birthday_self', type: 'sudden', subtype: 'self', birthdayOnly: true, kindLabel: '生日', kindIcon: '🎂',
@@ -794,4 +866,312 @@ const BIRTHDAY_SELF_EVENT = {
   ]
 };
 
-const EVENTS = [...STUDY_EVENTS, ...FRIEND_EVENTS, ...FAMILY_EVENTS, ...PLACE_EVENTS, ...FAMILY_EVENTS_2, ...FRIEND_EVENTS_2, ...HOBBY_EVENTS, ...SUDDEN_EVENTS, BIRTHDAY_SELF_EVENT];
+const EVENTS = [...STUDY_EVENTS, ...FRIEND_EVENTS, ...FAMILY_EVENTS, ...PLACE_EVENTS, ...FAMILY_EVENTS_2, ...FRIEND_EVENTS_2, ...HOBBY_EVENTS, ...SUDDEN_EVENTS, ...ECHO_EVENTS, BIRTHDAY_SELF_EVENT];
+
+
+/* ==========================================================================
+   每周两难（v13）：每周开始随机出一个「只能选一样」的抉择
+   - 每个模板 build(s) 返回 { title, desc, options:[{ label, hint, effects, result, friendId?, pocket?, foreshadow? }] }
+   - 条件不满足（没朋友 / 零花钱不够 / 没爱好工具等）时返回 null
+   - 两边都有明确好处与代价；选项里的 friendRel 需要 friendId 指定对象
+   ========================================================================== */
+const DILEMMA_TEMPLATES = [
+  {
+    id: 'dil_saturday', icon: '🏀', weight: 10, minGrade: 1, maxGrade: 6,
+    build(s) {
+      if (!s.friends || !s.friends.length) return null;
+      const f = pickOne(s.friends);
+      return {
+        title: '周六上午只能选一样',
+        desc: `周六上午，${f.name}约你去公园练球，可爸妈早就给你排好了在家复习。两边都等着你回话。`,
+        options: [
+          { label: `跟${f.name}去公园练球`, friendId: f.id, hint: '体质↑↑ 朋友好感↑↑ 心情↑ 压力↓ 学业↓ 家人亲密↓',
+            effects: { body: 2, friendRel: 5, mood: 3, stress: -2, knowledge: -3, familyRel: -1 },
+            result: `你在球场上跑得满头大汗，${f.name}笑着说“下次还找你”。回家时，爸妈的脸色不太好看。` },
+          { label: '留在家里复习', friendId: f.id, hint: '学业↑↑↑ 智力↑ 家人亲密↑ 压力↑ 心情↓ 朋友好感↓',
+            effects: { knowledge: 7, intel: 1, familyRel: 3, stress: 1, mood: -2, friendRel: -3 },
+            result: `你把练习册翻了两遍，爸妈很满意。晚上${f.name}发来消息：“今天你没来，少了个对手。”你盯着屏幕看了一会儿。` }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_exam_help', icon: '📚', weight: 9, minGrade: 1, maxGrade: 6,
+    build(s) {
+      if (!s.friends || !s.friends.length) return null;
+      const f = pickOne(s.friends);
+      return {
+        title: '考前那节自习课',
+        desc: `离期末没几天了，${f.name}把错题本推到你面前，眼巴巴地看着你：“这几道我完全不会，你能给我讲讲吗？”你自己也还有一堆没复习完。`,
+        options: [
+          { label: '先给TA把题讲明白', friendId: f.id, hint: '朋友好感↑↑ 情商↑ 学业↑ 压力↑ 心情↑ 效率↓',
+            effects: { friendRel: 5, eq: 2, knowledge: 2, stress: 1, mood: 1 },
+            result: `你一道一道讲，${f.name}听得连连点头。讲完才发现自己只剩半小时复习，急急忙忙背了几页——但那些讲过的题，你反而记得最牢。` },
+          { label: '先顾自己的复习', friendId: f.id, hint: '学业↑↑ 智力↑ 毅力↑ 压力↑ 朋友好感↓ 心情↓',
+            effects: { knowledge: 7, intel: 1, will: 1, stress: 2, friendRel: -3, mood: -1 },
+            result: `你埋头把错题过了一遍，心里踏实了不少。${f.name}默默把本子收了回去，之后一节课都没怎么跟你说话。` }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_stray_cat', icon: '🐈', weight: 9, minGrade: 1, maxGrade: 6,
+    build() {
+      return {
+        title: '放学路上那只小猫',
+        desc: '天快黑了，墙角蹲着一只瘦瘦的小猫，冲你一声一声地叫。你书包里的作业，还一个字没动。',
+        options: [
+          { label: '蹲下来喂它，再找个纸箱给它挡风', hint: '心情↑↑ 情商↑ 压力↓ 学业↓ 家人亲密↓',
+            effects: { mood: 4, eq: 1, stress: -2, knowledge: -2, familyRel: -1 },
+            result: '你蹲到腿都麻了，才想起回家。到家挨了两句念叨，可一想起小猫埋头吃东西的样子，心里软软的。' },
+          { label: '先回家写作业，明天再说', hint: '学业↑ 毅力↑ 家人亲密↑ 心情↓',
+            effects: { knowledge: 4, will: 1, familyRel: 1, mood: -1 },
+            result: '你很早就写完了作业。可第二天再路过那个墙角时，那里已经空空的——你在原地站了一会儿。' }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_pocket', icon: '🪙', weight: 9, minGrade: 1, maxGrade: 6,
+    when: (s) => (s.pocket || 0) >= 10,
+    build(s) {
+      return {
+        title: '攒下的零花钱怎么花',
+        desc: `手头攒了 ¥${s.pocket}。路过商店，那个念叨了好久的玩具和零食在橱窗里冲你招手；可你也想起，家里那两位最近总舍不得给自己买东西。`,
+        options: [
+          { label: '买下心心念念的那个玩具', pocket: -8, hint: '心情↑↑ 魅力↑ 压力↓ 零花钱 -8',
+            effects: { mood: 5, charm: 1, stress: -1 },
+            result: '你抱着新玩具一路小跑回家，拆开包装的那一刻，觉得攒这些天的零花钱都值了。' },
+          { label: '给家里带一份小礼物', pocket: -6, hint: '家人亲密↑↑ 情商↑ 心情↑ 零花钱 -6',
+            effects: { familyRel: 4, eq: 1, mood: 2 },
+            result: '你把小礼物藏在身后，看大人拆开时愣了一下、又忍不住笑的样子，你觉得这六块钱花得比给自己买还值。' },
+          { label: '一分不花，继续攒着', hint: '毅力↑↑ 压力↓ 心情↓',
+            effects: { will: 2, stress: -1, mood: -2 },
+            result: '你把钱重新数了一遍，放回铁盒。什么都没买到的下午有点空落落的，但看着盒子里的数字，又莫名安心。' }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_interest_club', icon: '🎪', weight: 9, minGrade: 2, maxGrade: 6,
+    build() {
+      return {
+        title: '兴趣小组二选一',
+        desc: '学校兴趣小组开始报名：合唱队和田径队都向你招手，可两边训练时间一样，只能选一个。',
+        options: [
+          { label: '报名合唱队', hint: '魅力↑↑ 情商↑ 心情↑ 压力↑ 学业↓',
+            effects: { charm: 2, eq: 1, mood: 2, knowledge: -2, stress: 1 },
+            result: '排练室里全是歌声，你站进队列，第一次觉得自己的声音能和大家合在一起。回教室赶作业的时候有点狼狈。' },
+          { label: '报名田径队', hint: '体质↑↑ 毅力↑ 心情↑ 压力↑ 学业↓',
+            effects: { body: 2, will: 1, mood: 2, knowledge: -2, stress: 1 },
+            result: '放学后的操场上多了一个天天跑步的你。腿酸得上下楼都龇牙，可晚上躺在床上，浑身透着一种累出来的舒坦。' },
+          { label: '都不报，把时间留给学习', hint: '学业↑↑ 压力↓ 魅力↓ 心情↓',
+            effects: { knowledge: 4, stress: -1, charm: -1, mood: -1 },
+            result: '放学后的教室很安静，你写完作业还能预习一会儿。只是路过操场听见广播里的排练声，你忍不住回头看了一眼。' }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_friend_bday', icon: '🎁', weight: 8, minGrade: 1, maxGrade: 6,
+    when: (s) => (s.pocket || 0) >= 8,
+    build(s) {
+      if (!s.friends || !s.friends.length) return null;
+      const f = pickOne(s.friends);
+      return {
+        title: '朋友的生日快到了',
+        desc: `${f.name}的生日就在这几周。你的零花钱够买一份像样的礼物，可你也早就想给自己添点东西。`,
+        options: [
+          { label: '花 ¥12 买一份像样的礼物', friendId: f.id, pocket: -12, hint: '朋友好感↑↑↑ 心情↑ 魅力↑ 零花钱 -12',
+            effects: { friendRel: 7, mood: 2, charm: 1 },
+            result: `你把礼物递过去时，${f.name}眼睛一下子亮了，翻来覆去地看，嘴上说“你怎么这么破费”，手却一直没松开。` },
+          { label: '自己动手做一张贺卡和小手工', friendId: f.id, hint: '朋友好感↑ 魅力↑ 毅力↑ 心情↑ 学业↓ 压力↑',
+            effects: { friendRel: 5, charm: 2, will: 1, mood: 2, knowledge: -1, stress: 1 },
+            result: `你熬了两个晚上做手工，胶水沾了一手。${f.name}接过那张歪歪扭扭的贺卡，却小心地夹进了课本里。` }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_class_monitor', icon: '🎖️', weight: 8, minGrade: 2, maxGrade: 6,
+    build() {
+      return {
+        title: '班干部竞选',
+        desc: '新学期选班委，老师鼓励你上台竞选。可你最近成绩有点飘，怕分心；不报名，又觉得机会可惜。',
+        options: [
+          { label: '上台竞选，接下这份责任', hint: '魅力↑↑ 情商↑ 毅力↑ 心情↑ 压力↑ 学业↓',
+            effects: { charm: 2, eq: 1, will: 1, mood: 2, stress: 2, knowledge: -2 },
+            result: '你站在讲台上把准备好的话说完，手心全是汗。票数不算最高，可你居然真的选上了。接下来的日子，收作业、管纪律，事情多了一大截。' },
+          { label: '把心思放在学习上', hint: '学业↑↑ 智力↑ 压力↓ 魅力↓ 心情↓',
+            effects: { knowledge: 5, intel: 1, stress: -1, charm: -1, mood: -1 },
+            result: '你没有报名，安安静静看别人在讲台上竞选。你的作业写得又快又整齐，只是看到当选的同学被大家围着时，心里空了一下。' }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_family_vs_friend', icon: '🚗', weight: 9, minGrade: 1, maxGrade: 6,
+    build(s) {
+      if (!s.friends || !s.friends.length) return null;
+      const f = pickOne(s.friends);
+      return {
+        title: '周末撞车了',
+        desc: `爸妈说好这周末全家一起出去走走，可${f.name}早就跟你约了同一天去图书馆。`,
+        options: [
+          { label: '跟家里人出门', friendId: f.id, hint: '家人亲密↑↑ 心情↑ 压力↓ 朋友好感↓ 学业↓',
+            effects: { familyRel: 5, mood: 3, stress: -2, friendRel: -2, knowledge: -1 },
+            result: `一家人难得凑齐，拍了好多照片。晚上你给${f.name}解释了半天，TA回了个“哦”，你赶紧约了下周补上。` },
+          { label: `去赴${f.name}的约`, friendId: f.id, hint: '朋友好感↑↑ 心情↑ 体质↑ 压力↑ 家人亲密↓',
+            effects: { friendRel: 5, mood: 3, body: 1, familyRel: -2, stress: 1 },
+            result: `你和${f.name}在图书馆待了一下午，又跑去旁边的小公园疯玩。回家时爸妈已经回来了，屋里有点安静。` }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_witness', icon: '🛡️', weight: 8, minGrade: 2, maxGrade: 6,
+    build() {
+      return {
+        title: '有人被起外号',
+        desc: '课间，几个同学围着班里一个新来的同学起外号，对方低着头，眼眶都红了。你站在不远处。',
+        options: [
+          { label: '走过去拦在前面', hint: '魅力↑↑ 毅力↑ 心情↑ 压力↑ 体质↓',
+            effects: { charm: 2, will: 1, mood: 2, stress: 2, body: -1 },
+            result: '你挡在那个人前面，说“差不多得了”。起哄的同学愣了一下，撇撇嘴散了。你手心也有点抖，可心里挺直。' },
+          { label: '先悄悄去告诉老师', hint: '情商↑↑ 毅力↑ 压力↑ 魅力↓ 心情↓',
+            effects: { eq: 2, will: 1, stress: 1, charm: -1, mood: -1 },
+            result: '老师很快赶到，事情平息了。可不知道是谁说漏了嘴，起哄的人开始说你“爱打小报告”，你有点委屈。' }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_late_homework', icon: '🕙', weight: 9, minGrade: 1, maxGrade: 6,
+    build() {
+      return {
+        title: '睡前的两页练习',
+        desc: '已经晚上十点了，练习册还剩两页空白，明早要交。眼皮已经开始打架。',
+        options: [
+          { label: '撑着写完', hint: '学业↑↑ 毅力↑ 体质↓ 心情↓ 压力↑',
+            effects: { knowledge: 4, will: 1, body: -1, mood: -1, stress: 2 },
+            result: '你写着写着趴在桌上睡着了，又迷迷糊糊爬起来写完。第二天顶着黑眼圈交了作业，老师打了个“优”，你却在课间补了一觉。' },
+          { label: '先睡，明早早点起来写', hint: '体质↑ 心情↑ 压力↓ 学业↑ 毅力↓',
+            effects: { body: 1, mood: 2, stress: -1, knowledge: 1, will: -1 },
+            result: '你定好闹钟睡了个好觉，第二天提前二十分钟起来赶完了作业。字有点潦草，但至少没拖到最后一刻。' }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_friend_gossip', icon: '🤐', weight: 8, minGrade: 1, maxGrade: 6,
+    build(s) {
+      if (!s.friends || !s.friends.length) return null;
+      const f = pickOne(s.friends.filter(x => x.relation >= 40));
+      if (!f) return null;
+      return {
+        title: '有人在打听TA的事',
+        desc: `一个同学凑过来压低声音问你：“听说${f.name}家里出了点事，你知道多少？”一脸等着听八卦的表情。`,
+        options: [
+          { label: '守口如瓶：不清楚', friendId: f.id, hint: '毅力↑ 朋友好感↑↑ 情商↑ 压力↑ 心情↓',
+            effects: { will: 1, friendRel: 4, eq: 1, stress: 1, mood: -1 },
+            result: '你摇摇头说不知道，那个人讨了个没趣走了。你忍着没说，心里却像揣了块石头，直到放学才松了口气。' },
+          { label: '含糊地说了两句', friendId: f.id, hint: '魅力↑ 情商↑ 心情↑ 朋友好感↓',
+            effects: { charm: 1, eq: 1, mood: 2, friendRel: -4 },
+            result: `你话说得含糊，可对方听懂了，眼睛一下子亮了。没两天，${f.name}就听说了这事，看你的眼神变得有点冷。` }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_snack_share', icon: '🥟', weight: 8, minGrade: 1, maxGrade: 6,
+    build(s) {
+      if (!s.friends || !s.friends.length) return null;
+      const f = pickOne(s.friends);
+      return {
+        title: '只剩一份早餐',
+        desc: `早上起晚了，你只来得及买一份早餐。到了教室才发现，${f.name}空着肚子来了，正有气无力地趴在桌上。`,
+        options: [
+          { label: '分给TA一半', friendId: f.id, hint: '情商↑↑ 朋友好感↑↑ 魅力↑ 心情↑ 体质↓',
+            effects: { eq: 2, friendRel: 4, charm: 1, mood: 2, body: -1 },
+            result: `你们你一口我一口分完了那份早餐。${f.name}说这是TA吃过最香的一半包子。你上午饿得肚子直叫，却莫名觉得挺值。` },
+          { label: '自己吃完，假装没看见', friendId: f.id, hint: '体质↑ 学业↑ 朋友好感↓ 心情↓',
+            effects: { body: 1, knowledge: 2, friendRel: -2, mood: -1 },
+            result: '你背过身把早餐吃完，上午听课确实有精神。只是一整天都不太敢看同桌的眼睛。' }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_help_family', icon: '🏠', weight: 9, minGrade: 1, maxGrade: 6,
+    build() {
+      return {
+        title: '家里突然忙不过来',
+        desc: '店里 / 家里忽然来了一堆事，大人忙得脚不沾地，问你愿不愿意搭把手。可你的作业也还没写完。',
+        options: [
+          { label: '放下作业去帮忙', hint: '家人亲密↑↑ 魅力↑ 毅力↑ 压力↑ 学业↓',
+            effects: { familyRel: 5, charm: 1, will: 1, stress: 1, knowledge: -2 },
+            result: '你跑前跑后忙到天黑，累得腰酸。大人一边说“快去写作业”，一边把最好吃的留给了你。作业只能熬夜补了。' },
+          { label: '先回房间把作业写完', hint: '学业↑↑ 毅力↑ 心情↑ 压力↓ 家人亲密↓',
+            effects: { knowledge: 5, will: 1, mood: 1, stress: -1, familyRel: -2 },
+            result: '你关上房门把作业写得整整齐齐。出来喝水时，看见大人还在忙，桌上给你留了饭，你心里有点不是滋味。' }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_competition', icon: '🏆', weight: 8, minGrade: 2, maxGrade: 6,
+    when: (s) => s.week >= 3,
+    build() {
+      return {
+        title: '比赛报名今天截止',
+        desc: '学校比赛今天截止报名，老师觉得你可以试试。可离期末只剩几周了，复习也不能松。',
+        options: [
+          { label: '报名，去试一试', hint: '魅力↑↑ 毅力↑ 心情↑↑ 压力↑ 学业↓',
+            effects: { charm: 2, will: 1, mood: 3, stress: 2, knowledge: -2 },
+            result: '你在报名表上写下名字，心怦怦直跳。接下来要抽时间准备，作业只能挤时间写，可每天都有了点盼头。' },
+          { label: '不报名，把时间留给期末', hint: '学业↑↑↑ 智力↑ 压力↓ 魅力↓ 心情↓',
+            effects: { knowledge: 6, intel: 1, stress: -1, charm: -1, mood: -1 },
+            result: '你把报名表传给了后面的同学，低头继续刷题。期末的把握更足了，只是看到比赛海报时，心里还是痒了一下。' }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_hobby_or_play', icon: '🌧️', weight: 8, minGrade: 1, maxGrade: 6,
+    when: (s) => ownedHobbies(s).length > 0,
+    build(s) {
+      const hs = ownedHobbies(s);
+      const h = pickOne(hs);
+      return {
+        title: '下雨的周六下午',
+        desc: `外面下着大雨出不去。你刚想拿出${h.icon}${h.name}练一会儿，朋友发来消息问要不要一起看动画片。`,
+        options: [
+          { label: `留下来练${h.name}`, hint: '魅力↑ 毅力↑ 心情↑ 压力↓',
+            effects: { charm: 1, will: 1, mood: 1, stress: -1 },
+            result: `雨声里，你安安静静练了一下午${h.name}。手指 / 手腕有点酸，但那种一点点变熟的感觉，比什么都让人踏实。` },
+          { label: '和朋友看动画片放松一下', hint: '心情↑↑ 压力↓↓ 毅力↓ 学业↓',
+            effects: { mood: 4, stress: -2, will: -1, knowledge: -1 },
+            result: '你们一边看一边吐槽剧情，笑得肚子疼。一下午飞快地过去，晚上才想起来作业还摊在桌上。' }
+        ]
+      };
+    }
+  },
+  {
+    id: 'dil_donate', icon: '❤️', weight: 8, minGrade: 1, maxGrade: 6,
+    when: (s) => (s.pocket || 0) >= 8,
+    build(s) {
+      return {
+        title: '学校里的募捐箱',
+        desc: `学校为一个生病的同学募捐，你攒了 ¥${s.pocket} 零花钱。募捐箱就放在讲台上，旁边排着队。`,
+        options: [
+          { label: '捐出一半', pocket: -8, hint: '情商↑↑ 魅力↑↑ 心情↑ 家人亲密↑ 零花钱 -8',
+            effects: { eq: 2, charm: 2, mood: 3, familyRel: 1 },
+            result: '你把钱投进箱子，老师冲你点了点头。放学回家说了这事，大人摸了摸你的头：“做得对。”铁盒空了，心里却满满的。' },
+          { label: '捐一点点意思一下，钱留着买想要的', pocket: -2, hint: '毅力↑ 心情↑ 压力↓ 魅力↓ 零花钱 -2',
+            effects: { will: 1, mood: 2, stress: -1, charm: -1 },
+            result: '你投了两块钱，既没空着手，也没委屈自己。排队时看见有人投了张大的，你捏了捏自己的口袋，悄悄移开了视线。' }
+        ]
+      };
+    }
+  }
+];

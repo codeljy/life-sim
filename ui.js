@@ -464,6 +464,58 @@ function emotionCardHtml() {
   </div>`;
 }
 
+/* 本周两难卡：每周一件「只能选一样」的抉择，结果就地显示 */
+function dilemmaCardHtml() {
+  const d = state.dilemma;
+  if (!d) return '';
+  const chosen = d.chosen;
+  const top = `<div class="dilemma-top">
+    <button type="button" class="life-kicker info-btn" data-action="show-info" data-info="dilemma" title="点击查看每周两难说明">⚖️ 本周两难</button>
+    <span class="dilemma-status ${chosen ? 'done' : 'pending'}">${chosen ? '✅ 已做选择' : '⏳ 只能选一样'}</span>
+  </div>`;
+  if (chosen) {
+    return `<div class="life-card dilemma-card done">
+      ${top}
+      <div class="dilemma-title"><span>${d.icon}</span><b>${d.title}</b></div>
+      <div class="dilemma-picked"><span>你的选择</span><b>${chosen.label}</b></div>
+      <p class="dilemma-result">${chosen.result}</p>
+      <div class="chips">${renderChips(chosen.diffs)}</div>
+      ${chosen.planted ? `<div class="dilemma-plant">🔖 埋下伏笔：<b>${chosen.planted.title}</b> · 过几周会有下文</div>` : ''}
+      <div class="dilemma-foot">下周会换一件新的两难。</div>
+    </div>`;
+  }
+  return `<div class="life-card dilemma-card">
+    ${top}
+    <div class="dilemma-title"><span>${d.icon}</span><b>${d.title}</b></div>
+    <p class="dilemma-desc">${d.desc}</p>
+    <div class="dilemma-options">
+      ${d.options.map((o, i) => `<button class="dilemma-opt" data-action="dilemma-choose" data-idx="${i}">
+        <span class="dilemma-key">${'ABC'[i] || (i + 1)}</span>
+        <span class="dilemma-opt-body"><b>${o.label}</b><small>${o.hint || ''}</small></span>
+        <span class="dilemma-arrow">→</span>
+      </button>`).join('')}
+    </div>
+    <div class="dilemma-foot">两边都有道理，只能选一个 · 拖到周末不选，会两头落空</div>
+  </div>`;
+}
+
+/* 伏笔条：列出还没回响的选择 */
+function foreshadowBarHtml() {
+  const list = state.foreshadows || [];
+  if (!list.length) return '';
+  const now = absTurn(state);
+  const items = list.map(f => {
+    const left = Math.max(0, (f.dueTurn || now) - now);
+    const tip = left <= 0 ? '这周就会有下文' : `大约再过 ${left} 周`;
+    return `<span class="fs-chip" title="${f.title} · ${tip}">${f.icon} ${f.title}<em>${left <= 0 ? '快了' : `~${left}周`}</em></span>`;
+  }).join('');
+  return `<div class="foreshadow-bar">
+    <button type="button" class="fs-kicker info-btn" data-action="show-info" data-info="foreshadow" title="点击查看伏笔与回响说明">🔖 心里记着的事</button>
+    <div class="fs-chips">${items}</div>
+  </div>`;
+}
+
+
 function renderGame() {
   if (!state) return;
   const s = state;
@@ -605,6 +657,9 @@ function renderGame() {
           <div class="week-dots" aria-hidden="true">${dots}</div>
         </section>
 
+        ${dilemmaCardHtml()}
+        ${foreshadowBarHtml()}
+
         <section class="life-strip">
           ${wishCardHtml()}
           ${emotionCardHtml()}
@@ -670,9 +725,11 @@ function renderEventModal() {
     : `${m.icon} ${m.label}事件`;
   const costChip = isIntro
     ? `<span class="cost-chip">不消耗体力 · 新的开始</span>`
-    : sourceType === 'sudden'
-      ? `<span class="cost-chip">⚡ 不耗体力 · ${pending.birthday ? '生日特辑' : '突然发生'}</span>`
-      : `<span class="cost-chip">⚡ 已消耗 ${pending.cost} 体力</span>`;
+    : pending.isEcho
+      ? `<span class="cost-chip">🔖 不耗体力 · 几周前的选择有了下文</span>`
+      : sourceType === 'sudden'
+        ? `<span class="cost-chip">⚡ 不耗体力 · ${pending.birthday ? '生日特辑' : '突然发生'}</span>`
+        : `<span class="cost-chip">⚡ 已消耗 ${pending.cost} 体力</span>`;
 
   if (pending.phase === 'intro') {
     const desc = fmt(event.desc, ctx);
@@ -729,6 +786,12 @@ function renderEventModal() {
   const bonusBanner = bonusParts.length
     ? `<div class="outcome-banner bonus"><span>🎁</span><div>${bonusParts.join(' · ')}</div></div>`
     : '';
+  const echoBanner = pending.echoResolved
+    ? `<div class="outcome-banner echo-resolved"><span>🔖</span><div>回响自之前埋下的伏笔：<b>${pending.echoResolved.title}</b></div></div>`
+    : '';
+  const plantBanner = pending.plantedForeshadow
+    ? `<div class="outcome-banner foreshadow"><span>🔖</span><div>埋下新伏笔：<b>${pending.plantedForeshadow.title}</b> · 过几周会有下文</div></div>`
+    : '';
   const goodCount = diffs.filter(d => d.good).length;
   const badCount = diffs.length - goodCount;
   let note;
@@ -752,14 +815,14 @@ function renderEventModal() {
     <div class="modal-topline"><span class="ev-type">${typeLabel}</span>${costChip}</div>
     <div class="ev-outcome-head">
       <span class="ev-outcome-emoji">${event.icon}</span>
-      <div><h2 id="modal-title">${event.title}</h2><small>${isIntro ? '故事开始了' : pending.isSudden ? (pending.birthday ? '生日 · 结果' : '突发事件 · 结果') : '事件结果'}</small></div>
+      <div><h2 id="modal-title">${event.title}</h2><small>${isIntro ? '故事开始了' : pending.isEcho ? '伏笔回响 · 结果' : pending.isSudden ? (pending.birthday ? '生日 · 结果' : '突发事件 · 结果') : '事件结果'}</small></div>
     </div>
     <div class="outcome-box">
       <span class="outcome-label">✏️ 结果揭晓</span>
       ${gambleHtml}
       <p class="outcome-text">${fmt(pending.resultText, ctx)}</p>
       <div class="outcome-chips">${renderChips(diffs)}</div>
-      ${wishBanner}${emoBanner}${friendBanner}${bonusBanner}
+      ${echoBanner}${wishBanner}${emoBanner}${friendBanner}${bonusBanner}${plantBanner}
     </div>
     <p class="outcome-note">${note}</p>
     <div class="ev-outcome-actions">
@@ -1189,6 +1252,22 @@ function infoSudden() {
   };
 }
 
+function infoForeshadow() {
+  const s = state;
+  const list = (s && s.foreshadows) || [];
+  const now = s ? absTurn(s) : 0;
+  const rows = list.map(f => {
+    const left = Math.max(0, (f.dueTurn || now) - now);
+    return [f.title, left <= 0 ? '快有下文了' : `大约再过 ${left} 周`];
+  });
+  return {
+    icon: '🔖', title: '伏笔与回响', tag: '故事', color: '#7a5a7d', soft: '#efe6f0',
+    desc: '有些选择的后果不会立刻出现：先埋下一件「记在心里的事」，过三到五周，它会以一件新事件的形式回来找你。',
+    rows,
+    tips: ['🔖 同时最多记着 2 条伏笔，同一条只留一次。', '⚡ 回响在周初自动发生，不耗体力，也有自己的选择和得失。', '🧵 回响里再做的选择，还可能继续埋下下一段伏笔。']
+  };
+}
+
 function buildInfoTopic(spec) {
   const parts = String(spec || '').split(':');
   const kind = parts[0], id = parts[1];
@@ -1213,6 +1292,8 @@ function buildInfoTopic(spec) {
     case 'stress': return infoMoodStress('stress');
     case 'chance': return infoChance();
     case 'sudden': return infoSudden();
+    case 'foreshadow': return infoForeshadow();
+    case 'dilemma': return (typeof DILEMMA_INFO !== 'undefined') ? DILEMMA_INFO : null;
     default: return null;
   }
 }
@@ -1919,6 +2000,7 @@ function openOnboarding() {
       <li><b>角色有自己的心愿</b>每两周冒出一个，卡片上标着「未完成 / 已完成」；满足会心情↑压力↓，到周数没满足就压力大增、心情大降，还可能闹情绪。</li>
       <li><b>家庭和朋友是后盾</b>零花钱看家里经济；闹情绪可以找家人 / 朋友倾诉（看关系和对方性格）；零花钱能买零食和爱好工具。</li>
       <li><b>突发与生日</b>每周都可能突然冒出事件（⚡ 不耗体力）；大家都有生日，生日当周送礼效果翻倍。看不懂的地方点一下就有说明。</li>
+      <li><b>两难与伏笔 ⚖️🔖</b>每周还有一件「只能选一样」的两难；有些选择会埋下伏笔，两三周后以回响的形式回来找你。</li>
     </ul>
     <div class="modal-actions">
       <button class="btn btn-ghost" data-action="onboarding-help">看完整规则</button>
@@ -1941,6 +2023,7 @@ function openHelp() {
       <li><b>朋友 👥</b>好感 ≥60 可「请 TA 帮忙」：补课、陪你散心、介绍新朋友（最多 4 位）；越合拍越不容易闹别扭，家人关系好也会遇事撑腰。</li>
       <li><b>突发事件 ⚡</b>每周都有约三成概率意外发生：朋友来敲门、家人说走就走、路上捡到钱包……不耗体力；还有三步连续故事（流浪猫 / 转学生 / 运动会），这次的选择会影响下一次。关系越好，好事越容易找上门，坏事越不容易发生。</li>
       <li><b>生日与送礼 🎂</b>自己、爸妈、朋友都有生日。每周可给同一个人送一次礼物（花零花钱）；生日当周送出的礼物，好感 / 亲密和心情翻倍。朋友卡片和小家里都能送。</li>
+      <li><b>两难与伏笔 ⚖️🔖</b>每周会出现一件「只能选一样」的两难（两边都有好处和代价，拖到周末不选会两头落空）。有些选择还会埋下伏笔：过三到五周，它会在周初以一件回响事件回来，不耗体力，并有新的选择与后果——当初的选法真的会在后来生效。</li>
       <li><b>点击看说明</b>带虚线下划线或小 ⓘ 的属性、性格、天赋、家庭、物品、朋友、生日，点一下会弹出完整说明。</li>
       <li><b>状态与身体</b>心情好、压力低，学习和考试更稳；体质差学习打折，一周连学 3 次以上可能病倒；一年运动、社交太少，体质 / 魅力会掉（有兜底值）。</li>
       <li><b>存档</b>自动保存；顶栏「📖 成长记录」可回看；页面底部的版本号变了就说明更新了。</li>
@@ -1978,6 +2061,7 @@ function handleClick(ev) {
     case 'act-place': openPlaceChooser(); break;
     case 'act-hobby': openHobbyChooser(); break;
     case 'end-week': onEndWeek(); break;
+    case 'dilemma-choose': onDilemmaChoose(Number(el.dataset.idx)); break;
 
     case 'pick-friend': pickFriend(el.dataset.id); break;
     case 'pick-place': pickPlace(el.dataset.id); break;
@@ -2051,5 +2135,10 @@ window.__lifeSim = {
   familyBirthdayThisWeek, friendBirthdayThisWeek, isPlayerBirthdayWeek,
   giftBlockReason, giveGift, bondFactors, suddenPool, suddenChance, suddenBond,
   pickFriendForSudden, pickSudden, chainStepEvent, maybeTriggerWeekStart, openSuddenModal,
-  buildInfoTopic, openInfo, openGiftModal, onGiveGift
+  buildInfoTopic, openInfo, openGiftModal, onGiveGift,
+  // 伏笔与每周两难（v13）
+  FORESHADOW_META, ECHO_EVENTS, DILEMMA_TEMPLATES, DILEMMA_INFO,
+  absTurn, foreshadowMeta, echoEventFor, plantForeshadow, echoDue, openEchoModal,
+  pickDilemma, newDilemma, settleDilemmaTimeout, onDilemmaChoose,
+  dilemmaCardHtml, foreshadowBarHtml, renderGame
 };

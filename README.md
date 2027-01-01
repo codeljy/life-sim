@@ -98,7 +98,7 @@ https://codeljy.github.io/life-sim/
 - 面板每条属性显示 `当前值 / 本学段上限`；天赋到顶的属性带「天赋上限」小标签；进度条按 0–200 画，上限刻度随学段解锁往右跳。出生页显示每条属性上限 + 「🧬 天赋最终上限：智力 102（优秀）· 体质 73（普通）· 魅力 99（不错）」。
 - **学年结算（`turnScale` / `WEEKS_REF`）**：成长看“一年长多少”，不看“一年排多少回合”。现在 `WEEKS_PER_GRADE = 10`，系数为 1；改 42 周时单周收益自动按 10/42 缩放。
 - 参数集中在 `game.js` 顶部（`CORE_KEYS` / `ABILITY_KEYS` / `ABILITY_UNLOCK` / `STAT_KEYS` / `STAGE_CAPS` / `STAGE_DECAY` / `TALENT_CAP_*` / `FLOOR_STAT` / `NEGLECT` / `AGING_RULES` / `MAX_STAT` / `STAT_BASE` / `WEEKS_REF`）。
-- 存档版本为 `6`，旧版存档会自动作废，读档时 `ensureSystems` 补齐生活系统字段。
+- 存档版本为 `7`，旧版存档会自动作废，读档时 `ensureSystems` 补齐生活系统字段。
 
 当前范围：出生 + 小学 6 年（初中起为后续扩展）。
 
@@ -137,7 +137,13 @@ https://codeljy.github.io/life-sim/
 
 ## 版本号（怎么确认自己看的是最新版）
 
-- 版本号定义在 `data.js` 顶部：`APP_VERSION`（如 `v12`）与 `APP_BUILD`（日期）。
-- 页面显示位置：开始页底栏、游戏页页脚、毕业页底部都有 `版本 v12 · 2027-01-01` 的小标签；刷新后数字变了就说明更新了。
+- 版本号定义在 `data.js` 顶部：`APP_VERSION`（如 `v13`）与 `APP_BUILD`（日期）。
+- 页面显示位置：开始页底栏、游戏页页脚、毕业页底部都有 `版本 v13 · 2027-01-01` 的小标签；刷新后数字变了就说明更新了。
 - PWA 新版本接管时（`controllerchange`），页面上的版本号会变成可点的「🔄 新版本已就绪 · 点此刷新」，点一下直接刷新到新版。
 - **发版时 `CACHE_VERSION`（sw.js）与 `APP_VERSION` / `APP_BUILD`（data.js）同步递增 / 改成当天日期。**
+
+## v13（伏笔回响 + 每周两难）
+- **伏笔与回响 🔖**：在 18 处现有事件选项上埋设 `foreshadow`，选择后先写入 `state.foreshadows`（最多同时 2 条、同一条只留一次、3–5 周后到期）；周初 `maybeTriggerWeekStart` 优先检查 `echoDue`，到期自动弹出 7 个 `ECHO_EVENTS` 之一（不耗体力，有自己的得失与 `🔖 伏笔回响` 标识）；回响选项可继续埋下第二段伏笔（`art_show → art_result`）。涉及朋友的回响会绑定当初那位朋友，无朋友时暂缓。结果弹窗显示「回响自…」「埋下新伏笔…」横幅，主界面有「心里记着的事」伏笔条与点开说明；毕业徽章新增「凡事有回响」。
+- **每周两难 ⚖️**：`DILEMMA_TEMPLATES` 16 个模板，每周生成一个「只能选一样」的抉择（含朋友/零花钱/年级/爱好条件），出现在周面板下方的两难卡里，选项互斥、就地显示结果与数值变化，写入本周足迹，也可埋下伏笔；短期不重复（最近 6 个不重抽）；拖到周末不选则两头落空（心情↓ 压力↑ 学业↓）；跨周/升学自动换新。
+- 存档版本 `6 → 7`；`ensureSystems` 补齐 `foreshadows / dilemma / recentDilemmas` 与 `totals` 新键；帮助与新手引导补充新规则；APP_VERSION / SW → v13。
+- 验证：v13-logic.js 50/50、v13-ui.js 19/19、audit（127 事件 / 236 选项）、social 129/129、social-ui 57/57、edge / fulltest / examtest 全过；六年自动试玩 60 周选出 60 次两难、触发 25 次回响、0 报错。
