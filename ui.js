@@ -584,7 +584,7 @@ function renderGame() {
     { action: 'open-study', cls: 'action-study', icon: '📚', costLabel: '⚡ 2–3 体力', minCost: 2, title: '学习', desc: `三科掌握度 ${Math.round(subjectAvg(s))} · ${(s.wrongBook || []).length ? '错题本有 ' + s.wrongBook.length + ' 条薄弱点' : '挑一科练，别让功课生疏'}`, gain: '语 / 数 / 英 · 遗忘 · 错题', cta: '安排学习 →' },
     { action: 'act-friend', cls: 'action-friend', icon: '🤝', costLabel: '⚡ 2 体力', minCost: 2, title: '朋友', desc: '找小伙伴玩，合拍的越玩越亲。', gain: '朋友好感 ↔ 心情 ↔', cta: '找朋友 →' },
     { action: 'act-family', cls: 'action-family', icon: '🏠', costLabel: '⚡ 2 体力', minCost: 2, title: '家人', desc: '回家吃顿饭，聊聊天。', gain: '家人亲密 ↔ 心情 ↔', cta: '回家看看 →' },
-    { action: 'act-place', cls: 'action-place', icon: '🗺️', costLabel: '⚡ 2 起', minCost: 2, title: '场所', desc: '出门逛逛，每个地方有不同的奇遇。', gain: '体质 / 智力 / 心情', cta: '出门逛逛 →' },
+    { action: 'act-place', cls: 'action-place', icon: '🗺️', costLabel: '⚡ 2–3 体力', minCost: 2, title: '场所', desc: '出门逛逛，每个地方有不同的奇遇。', gain: '体质 / 智力 / 心情', cta: '出门逛逛 →' },
     { action: ownedHobbyList.length ? 'open-skill' : 'open-shop', cls: 'action-hobby', icon: '🎨', costLabel: '⚡ 2 体力', minCost: 2, title: '技艺', desc: ownedHobbyList.length ? `熟练度 ${(s.skill && s.skill.exp) || 0} · ${(s.skill && s.skill.bottleneck) ? '卡瓶颈了，得找人点拨' : `连击 ${(s.skill && s.skill.streak) || 0} · 第 ${SKILL_SHOWCASE_WEEK} 周展演`}` : '还没有爱好工具，去零花钱商店挑一件。', gain: '熟练度 · 连击 · 作品', cta: ownedHobbyList.length ? '去练一手 →' : '去商店 →' }
   ].map(actionCardHtml).join('');
 
