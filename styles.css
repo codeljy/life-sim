@@ -421,7 +421,7 @@ img, svg { max-width: 100%; }
 .game-shell { padding-bottom: 46px; }
 .game-grid { display: grid; grid-template-columns: 286px minmax(0, 1fr); gap: 22px; align-items: start; }
 
-.profile-panel { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 16px; }
+.profile-panel { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 70px; }
 .student-card {
   background: var(--paper); border-radius: var(--radius-md); padding: 16px 16px 14px;
   box-shadow: var(--shadow-sm); border: 1px solid rgba(140, 115, 80, .14); position: relative; overflow: hidden;
@@ -1456,3 +1456,39 @@ button.info-btn:hover { filter: brightness(.95); text-decoration: underline dott
 .wish-meta .ok { color: #3f6b52; background: rgba(224, 240, 226, .85); }
 .wish-meta .no { color: #a3452a; background: rgba(251, 231, 223, .85); }
 .wish-next { margin-top: 7px; font-size: 10.5px; line-height: 1.6; color: var(--ink-faint); }
+
+
+/* ==========================================================================
+   吸顶状态栏：体力 / 心情 / 压力（滚动时固定在顶部，随时可见）
+   ========================================================================== */
+.vitals-bar {
+  position: sticky; top: 0; z-index: 40;
+  margin: 0 0 16px; padding: 9px 12px;
+  background: rgba(253, 249, 241, .96);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid rgba(140, 115, 80, .16); border-radius: 18px;
+  box-shadow: 0 8px 22px rgba(84, 63, 38, .10);
+}
+.vitals-bar .week-meters { flex-wrap: nowrap; gap: 8px 20px; }
+.vitals-bar .energy-meter { flex: 0 0 auto; padding: 6px 12px; }
+.vitals-bar .state-meter { flex: 1 1 0; min-width: 0; max-width: none; }
+
+@media (max-width: 1080px) {
+  .profile-panel { top: auto; }
+}
+
+@media (max-width: 640px) {
+  .vitals-bar {
+    margin: 0 -13px 12px; padding: 6px 13px 7px;
+    border-radius: 0 0 16px 16px; border-top: 0;
+  }
+  .vitals-bar .week-meters { flex-wrap: wrap; gap: 5px 8px; }
+  .vitals-bar .energy-meter { width: 100%; padding: 3px 9px; border-radius: 10px; gap: 7px; justify-content: space-between; }
+  .vitals-bar .meter-label { font-size: 11px; }
+  .vitals-bar .energy-pips { gap: 3px; flex: 1; justify-content: flex-start; }
+  .vitals-bar .pip { width: 7px; height: 12px; flex: 1; max-width: 22px; }
+  .vitals-bar .energy-meter > b { font-size: 13px; margin-left: 0; }
+  .vitals-bar .state-meter { flex: 1 1 0; min-width: 0; max-width: none; font-size: 10.5px; gap: 5px; }
+  .vitals-bar .state-meter .bar { height: 6px; flex: 1; min-width: 24px; }
+  .vitals-bar .state-meter b { width: auto; min-width: 18px; font-size: 11.5px; }
+}

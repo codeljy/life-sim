@@ -511,6 +511,25 @@ function renderGame() {
   const endLabel = s.week === WEEKS_PER_GRADE ? '结束本周，迎接期末' : '结束本周';
   const endClass = (s.stamina < 2 || s.week === WEEKS_PER_GRADE) ? 'pulse' : '';
 
+  const vitalsHtml = `
+    <div class="vitals-bar" aria-label="本周状态：体力 / 心情 / 压力">
+      <div class="week-meters">
+        <div class="energy-meter">
+          <span class="meter-label">⚡ 体力</span>
+          <div class="energy-pips">${pips}</div>
+          <b>${s.stamina}<small>/${s.maxStamina}</small></b>
+        </div>
+        <div class="state-meter mood ${s.stats.mood < 35 ? 'low' : ''}">
+          <span>${moodFace(s.stats.mood)} 心情</span>
+          <div class="bar"><i style="width:${s.stats.mood}%"></i></div><b>${Math.round(s.stats.mood)}</b>
+        </div>
+        <div class="state-meter stress">
+          <span>${stressFace(s.stats.stress)} 压力</span>
+          <div class="bar"><i style="width:${s.stats.stress}%"></i></div><b>${Math.round(s.stats.stress)}</b>
+        </div>
+      </div>
+    </div>`;
+
   const html = `
   <div class="page-shell game-shell">
     <header class="topbar">
@@ -521,6 +540,7 @@ function renderGame() {
         <button class="topbar-btn" data-action="restart-request"><span>🎲</span><span>重新投胎</span></button>
       </div>
     </header>
+    ${vitalsHtml}
 
     <div class="game-grid">
       <aside class="profile-panel">
@@ -583,21 +603,6 @@ function renderGame() {
             <button class="btn btn-ink end-week-btn ${endClass}" data-action="end-week">${endLabel} <span class="btn-arrow">→</span></button>
           </div>
           <div class="week-dots" aria-hidden="true">${dots}</div>
-          <div class="week-meters">
-            <div class="energy-meter">
-              <span class="meter-label">⚡ 体力</span>
-              <div class="energy-pips">${pips}</div>
-              <b>${s.stamina}<small>/${s.maxStamina}</small></b>
-            </div>
-            <div class="state-meter mood ${s.stats.mood < 35 ? 'low' : ''}">
-              <span>${moodFace(s.stats.mood)} 心情</span>
-              <div class="bar"><i style="width:${s.stats.mood}%"></i></div><b>${Math.round(s.stats.mood)}</b>
-            </div>
-            <div class="state-meter stress">
-              <span>${stressFace(s.stats.stress)} 压力</span>
-              <div class="bar"><i style="width:${s.stats.stress}%"></i></div><b>${Math.round(s.stats.stress)}</b>
-            </div>
-          </div>
         </section>
 
         <section class="life-strip">
