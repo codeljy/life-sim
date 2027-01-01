@@ -53,7 +53,8 @@ function closeModal() {
 function dismissModal() {
   if (!pending) { closeModal(); return; }
   const dismissable = ['chooser-friend', 'chooser-place', 'chooser-shop', 'chooser-hobby', 'chooser-talk', 'chooser-help',
-    'chooser-gift', 'info', 'timeline', 'confirm', 'talk-result', 'help-result', 'gift-result'].includes(pending.kind);
+    'chooser-gift', 'chooser-study', 'chooser-skill', 'chooser-finance', 'chooser-lead',
+    'info', 'timeline', 'confirm', 'talk-result', 'help-result', 'gift-result'].includes(pending.kind);
   if (dismissable) {
     const wasResult = pending.kind === 'talk-result' || pending.kind === 'help-result' || pending.kind === 'gift-result';
     pending = null;
@@ -516,6 +517,38 @@ function foreshadowBarHtml() {
 }
 
 
+/* 五项成长素养总览条 */
+function growthStripHtml() {
+  const s = state;
+  const items = growthProfile(s).map(g => `<button type="button" class="growth-cell info-btn" data-action="show-info" data-info="growth:${g.key}" title="${g.meta.desc}（点击查看说明）">
+    <span class="growth-name">${g.meta.icon} ${g.meta.label}</span>
+    <span class="growth-bar"><i style="width:${g.value}%;background:${g.meta.color}"></i></span>
+    <b>${g.value}<small>${g.label}</small></b>
+  </button>`).join('');
+  return `<div class="growth-strip">
+    <button type="button" class="growth-kicker info-btn" data-action="show-info" data-info="growth" title="点击查看成长素养说明">🌱 面向未来的素养</button>
+    <div class="growth-cells">${items}</div>
+  </div>`;
+}
+
+/* 财商快捷条 */
+function financeStripHtml() {
+  const s = state;
+  const f = s.finance || {};
+  const goal = financeGoal(f.goal);
+  const deal = currentFinanceDeal(s);
+  const done = f.dealWeekKey === weekKey(s);
+  return `<div class="finance-strip">
+    <button type="button" class="fs-kicker info-btn" data-action="open-finance" title="打开钱袋子：存钱、接小活、看本周机会">🪙 我的钱袋子</button>
+    <span class="fin-chip">现金 <b>¥${s.pocket || 0}</b></span>
+    <span class="fin-chip">储蓄 <b>¥${f.saved || 0}</b> / ${goal.icon}${goal.amount}</span>
+    ${(f.debt || 0) > 0 ? `<span class="fin-chip debt">欠债 <b>¥${f.debt}</b></span>` : ''}
+    ${deal ? `<span class="fin-chip deal">${done ? '本周已处理' : `${deal.icon} ${deal.title}`}</span>` : ''}
+    <button class="btn btn-soft btn-sm fin-open" data-action="open-finance">经营 →</button>
+  </div>`;
+}
+
+
 function renderGame() {
   if (!state) return;
   const s = state;
@@ -548,11 +581,11 @@ function renderGame() {
   const pips = Array.from({ length: s.maxStamina }, (_, i) => `<i class="pip ${i < s.stamina ? 'on' : ''}"></i>`).join('');
 
   const actions = [
-    { action: 'act-study', cls: 'action-study', icon: '📚', costLabel: '⚡ 3 体力', minCost: 3, title: '学习', desc: '听课、写作业。总有收获，只是多少不同。', gain: '学业↑ 智力↑ 毅力↑', cta: '去学习 →' },
+    { action: 'open-study', cls: 'action-study', icon: '📚', costLabel: '⚡ 2–3 体力', minCost: 2, title: '学习', desc: `三科掌握度 ${Math.round(subjectAvg(s))} · ${(s.wrongBook || []).length ? '错题本有 ' + s.wrongBook.length + ' 条薄弱点' : '挑一科练，别让功课生疏'}`, gain: '语 / 数 / 英 · 遗忘 · 错题', cta: '安排学习 →' },
     { action: 'act-friend', cls: 'action-friend', icon: '🤝', costLabel: '⚡ 2 体力', minCost: 2, title: '朋友', desc: '找小伙伴玩，合拍的越玩越亲。', gain: '朋友好感 ↔ 心情 ↔', cta: '找朋友 →' },
     { action: 'act-family', cls: 'action-family', icon: '🏠', costLabel: '⚡ 2 体力', minCost: 2, title: '家人', desc: '回家吃顿饭，聊聊天。', gain: '家人亲密 ↔ 心情 ↔', cta: '回家看看 →' },
     { action: 'act-place', cls: 'action-place', icon: '🗺️', costLabel: '⚡ 2 起', minCost: 2, title: '场所', desc: '出门逛逛，每个地方有不同的奇遇。', gain: '体质 / 智力 / 心情', cta: '出门逛逛 →' },
-    { action: 'act-hobby', cls: 'action-hobby', icon: '🎨', costLabel: '⚡ 2 体力', minCost: 2, title: '爱好', desc: ownedHobbyList.length ? `练一练${ownedHobbyList.map(h => `${h.icon}${h.name}`).join('、')}，解压又长本事。` : '还没有爱好工具，去零花钱商店看看。', gain: '心情↑ 专长↑', cta: ownedHobbyList.length ? '开始练 →' : '去商店 →' }
+    { action: ownedHobbyList.length ? 'open-skill' : 'open-shop', cls: 'action-hobby', icon: '🎨', costLabel: '⚡ 2 体力', minCost: 2, title: '技艺', desc: ownedHobbyList.length ? `熟练度 ${(s.skill && s.skill.exp) || 0} · ${(s.skill && s.skill.bottleneck) ? '卡瓶颈了，得找人点拨' : `连击 ${(s.skill && s.skill.streak) || 0} · 第 ${SKILL_SHOWCASE_WEEK} 周展演`}` : '还没有爱好工具，去零花钱商店挑一件。', gain: '熟练度 · 连击 · 作品', cta: ownedHobbyList.length ? '去练一手 →' : '去商店 →' }
   ].map(actionCardHtml).join('');
 
   const logHtml = s.weekLog.length
@@ -570,6 +603,7 @@ function renderGame() {
           <span class="meter-label">⚡ 体力</span>
           <div class="energy-pips">${pips}</div>
           <b>${s.stamina}<small>/${s.maxStamina}</small></b>
+          <button type="button" class="rest-btn" data-action="do-rest" title="花 2 体力早睡一次：身心力↑ 心情↑ 压力↓↓" ${s.restWeekKey === weekKey(s) || s.stamina < 2 ? 'disabled' : ''}>${s.restWeekKey === weekKey(s) ? '✓ 已休息' : '💤 好好休息'}</button>
         </div>
         <div class="state-meter mood ${s.stats.mood < 35 ? 'low' : ''}">
           <span>${moodFace(s.stats.mood)} 心情</span>
@@ -657,8 +691,10 @@ function renderGame() {
           <div class="week-dots" aria-hidden="true">${dots}</div>
         </section>
 
+        ${growthStripHtml()}
         ${dilemmaCardHtml()}
         ${foreshadowBarHtml()}
+        ${financeStripHtml()}
 
         <section class="life-strip">
           ${wishCardHtml()}
@@ -834,7 +870,138 @@ function renderEventModal() {
 /* ==========================================================================
    朋友 / 场所选择弹窗
    ========================================================================== */
+/* ==========================================================================
+   成长素养决策面板（v14）
+   ========================================================================== */
+function renderStudyPanel() {
+  const s = state;
+  const subj = s.subjects || {};
+  const now = absTurn(s);
+  const sub = subjectById(pending.sub) || subjectById((s.wrongBook || [])[0] && s.wrongBook[0].subject) || weakestSubject(s);
+  const rows = SUBJECTS.map(x => {
+    const raw = ((s.lastPracticeTurn || {})[x.id] ?? -9);
+    const gap = raw < 0 ? 1 : Math.max(0, now - raw);
+    const extra = Math.floor((s.grade - 1) / 2);
+    const loss = (gap >= 2 ? 3 : 2) + extra;
+    const warn = raw < 0 ? `<em class="sub-warn">还没专门练过 · 本周会掉 ${loss}</em>` : gap >= 2 ? `<em class="sub-warn">${gap} 周没练 · 本周会掉 ${loss}</em>` : gap === 1 ? `<em class="sub-warn">本周再不练会 -${loss}</em>` : '<em class="sub-ok">本周已练</em>';
+    const weak = (s.wrongBook || []).some(w => w.subject === x.id) ? '<span class="sub-tag">错题</span>' : '';
+    return `<div class="sub-row">
+      <div class="sub-head"><b>${x.icon} ${x.name}</b>${weak}<span>${Math.round(subj[x.id] || 0)} / ${subjectCap(s)}</span></div>
+      <div class="sub-bar"><i style="width:${clamp((subj[x.id] || 0) / subjectCap(s) * 100, 0, 100)}%;background:${x.color}"></i></div>
+      ${warn}
+    </div>`;
+  }).join('');
+  const picker = `<div class="panel-subpick"><span>这一轮主攻哪一科：</span>${SUBJECTS.map(x => `<button type="button" class="sub-pill${x.id === sub.id ? ' on' : ''}" data-action="pick-study-sub" data-sub="${x.id}">${x.icon} ${x.name}</button>`).join('')}</div>`;
+  const modes = STUDY_MODES.map(m => {
+    const block = studyModeBlocked(s, m);
+    return `<button class="mode-btn${block ? ' locked' : ''}" data-action="study-choose" data-mode="${m.id}" ${block ? 'disabled' : ''}>
+      <span class="mode-ico">${m.icon}</span>
+      <span class="mode-main"><b>${m.name}</b><small>${m.desc}</small><em>${block || m.hint}</em></span>
+      <span class="mode-cost">⚡${m.cost}</span>
+    </button>`;
+  }).join('');
+  return `<div class="skill-panel study-panel">
+    <div class="modal-topline"><span class="ev-type">📚 学习安排</span><button class="modal-close-x" data-action="close-modal" aria-label="关闭">✕</button></div>
+    <h2 class="pick-title" id="modal-title">这周的功课怎么排？</h2>
+    <p class="modal-sub">三科掌握度会慢慢遗忘，期末按真实掌握度算分。挑一个方案，再进入这周的学习事件。</p>
+    <div class="sub-list">${rows}</div>
+    ${picker}
+    <div class="mode-list">${modes}</div>
+    <div class="modal-actions"><button class="btn btn-ghost" data-action="close-modal">先不学</button></div>
+  </div>`;
+}
+
+function renderSkillPanel() {
+  const s = state;
+  const h = currentSkill(s);
+  const sk = s.skill || {};
+  const lv = skillLevel(s);
+  const owned = ownedHobbies(s);
+  const nextShow = SKILL_SHOWCASE_WEEK - s.week;
+  const switcher = owned.length > 1 ? `<div class="panel-subpick"><span>换一门手艺（连击清零）：</span>${owned.map(x => `<button type="button" class="sub-pill${x.id === h.id ? ' on' : ''}" data-action="pick-skill" data-id="${x.id}">${x.icon} ${x.name}</button>`).join('')}</div>` : '';
+  const works = (sk.works || []).slice(-3).map(w => `<span class="work-chip">${w.icon} ${w.name}</span>`).join('');
+  const modes = SKILL_MODES.map(m => {
+    const block = skillModeBlocked(s, m);
+    return `<button class="mode-btn${block ? ' locked' : ''}" data-action="skill-choose" data-mode="${m.id}" ${block ? 'disabled' : ''}>
+      <span class="mode-ico">${m.icon}</span>
+      <span class="mode-main"><b>${m.name}</b><small>${m.desc}</small><em>${block || m.hint}</em></span>
+      <span class="mode-cost">⚡${m.cost}</span>
+    </button>`;
+  }).join('');
+  return `<div class="skill-panel">
+    <div class="modal-topline"><span class="ev-type">🏅 技艺练习</span><button class="modal-close-x" data-action="close-modal" aria-label="关闭">✕</button></div>
+    <h2 class="pick-title" id="modal-title">${h.icon} ${h.name} · ${lv.icon} ${lv.label}</h2>
+    <p class="modal-sub">熟练度 ${lv.exp}/100 · 连击 ${sk.streak || 0} 周${sk.bottleneck ? ' · <b>卡在瓶颈，光重复练不动了</b>' : ''}${nextShow >= 0 ? ` · 距展演 ${nextShow} 周` : ''}</p>
+    <div class="sub-bar big"><i style="width:${clamp(lv.exp, 0, 100)}%;background:#b06a8a"></i></div>
+    ${works ? `<div class="work-list">${works}</div>` : ''}
+    ${switcher}
+    <div class="mode-list">${modes}</div>
+    <div class="modal-actions"><button class="btn btn-ghost" data-action="close-modal">先不练</button></div>
+  </div>`;
+}
+
+function renderFinancePanel() {
+  const s = state;
+  const f = s.finance || {};
+  const goal = financeGoal(f.goal);
+  const pct = clamp(Math.round((f.saved || 0) / goal.amount * 100), 0, 100);
+  const deal = currentFinanceDeal(s);
+  const dealDone = f.dealWeekKey === weekKey(s);
+  const jobDone = f.jobWeekKey === weekKey(s);
+  const canRedeem = (f.saved || 0) >= goal.amount && !hasItem(s, goal.item);
+  const dealHtml = deal ? `<div class="fin-deal">
+      <span class="fin-deal-ico">${deal.icon}</span>
+      <div class="fin-deal-main"><b>${deal.title}</b><p>${deal.desc}</p><small>需投入 ¥${deal.stake} · 财商越高越看得准</small></div>
+      <div class="fin-deal-acts">
+        <button class="btn btn-primary btn-sm" data-action="finance-action" data-kind="deal" data-arg="1" ${dealDone || (s.pocket || 0) < deal.stake ? 'disabled' : ''}>试一把</button>
+        <button class="btn btn-soft btn-sm" data-action="finance-action" data-kind="deal" data-arg="0" ${dealDone ? 'disabled' : ''}>先避开</button>
+      </div>
+    </div>` : '';
+  return `<div class="skill-panel finance-panel">
+    <div class="modal-topline"><span class="ev-type">🪙 我的钱袋子</span><button class="modal-close-x" data-action="close-modal" aria-label="关闭">✕</button></div>
+    <h2 class="pick-title" id="modal-title">手头 ¥${s.pocket || 0} · 储蓄 ¥${f.saved || 0}</h2>
+    <p class="modal-sub">财商力 ${Math.round(f.exp || 0)}/100 · 利息随财商涨${(f.debt || 0) > 0 ? ` · <b>欠债 ¥${f.debt}（每周扣心情加压）</b>` : ''}</p>
+    <div class="fin-goal">
+      <div><b>攒钱目标：${goal.icon} ${goal.name}</b><span>¥${f.saved || 0} / ¥${goal.amount}</span></div>
+      <div class="sub-bar"><i style="width:${pct}%;background:#4f7fa3"></i></div>
+      <button class="btn btn-primary btn-sm" data-action="finance-action" data-kind="redeem" data-arg="${goal.id}" ${canRedeem ? '' : 'disabled'}>${hasItem(s, goal.item) ? '已拥有' : canRedeem ? '兑现目标' : `还差 ¥${goal.amount - (f.saved || 0)}`}</button>
+    </div>
+    <div class="fin-quick">
+      <button class="btn btn-soft btn-sm" data-action="finance-action" data-kind="save" data-arg="5" ${(s.pocket || 0) < 5 ? 'disabled' : ''}>存 ¥5</button>
+      <button class="btn btn-soft btn-sm" data-action="finance-action" data-kind="save" data-arg="10" ${(s.pocket || 0) < 10 ? 'disabled' : ''}>存 ¥10</button>
+      <button class="btn btn-soft btn-sm" data-action="finance-action" data-kind="withdraw" data-arg="5" ${(f.saved || 0) < 5 ? 'disabled' : ''}>取 ¥5</button>
+      <button class="btn btn-soft btn-sm" data-action="finance-action" data-kind="job" ${jobDone ? 'disabled' : ''}>${jobDone ? '本周干过活了' : '接个小活'}</button>
+      ${(f.debt || 0) > 0 ? `<button class="btn btn-outline btn-sm" data-action="finance-action" data-kind="repay" ${(s.pocket || 0) < 5 ? 'disabled' : ''}>还 ¥5 欠款</button>` : ''}
+    </div>
+    ${dealHtml}
+    <div class="modal-actions"><button class="btn btn-ghost" data-action="close-modal">先关上钱袋子</button></div>
+  </div>`;
+}
+
+function renderLeadChooser() {
+  const s = state;
+  const avgRel = mean((s.friends || []).map(f => f.relation));
+  const chance = Math.round(clamp(0.44 + (s.socialExp || 0) / 190 + avgRel / 320, 0.25, 0.86) * 100);
+  const rows = LEAD_PROJECTS.map((p, i) => `<button class="mode-btn" data-action="lead-choose" data-idx="${i}">
+    <span class="mode-ico">🤝</span>
+    <span class="mode-main"><b>${p.title}</b><small>${p.desc}</small><em>成功率约 ${chance}% · 成功协作力↑↑ 朋友好感↑，失败会掉心情</em></span>
+    <span class="mode-cost">⚡2</span>
+  </button>`).join('');
+  return `<div class="skill-panel">
+    <div class="modal-topline"><span class="ev-type">🤝 牵头做一件事</span><button class="modal-close-x" data-action="close-modal" aria-label="关闭">✕</button></div>
+    <h2 class="pick-title" id="modal-title">这周要张罗点什么吗？</h2>
+    <p class="modal-sub">不只是和谁玩，而是把一件没人愿意管的事扛起来。协作力 ${Math.round(s.socialExp || 0)}/100 · 每周一次。</p>
+    <div class="mode-list">${rows}</div>
+    <div class="modal-actions"><button class="btn btn-ghost" data-action="close-modal">这周先算了</button></div>
+  </div>`;
+}
+
 function renderFriendChooser() {
+  const canLead = state.leadWeekKey !== weekKey(state) && state.stamina >= 2;
+  const leadBanner = `<div class="lead-banner">
+    <div><b>🤝 除了找人玩，也可以牵头做一件事</b><small>张罗活动、替人说话、调解矛盾——有风险，但比单纯好感更留下分量。</small></div>
+    <button class="btn btn-soft btn-sm" data-action="open-lead" ${canLead ? '' : 'disabled'}>${canLead ? '看看有什么可做 →' : '这周做过了'}</button>
+  </div>`;
   const list = state.friends.map(f => {
     const a = archetypeOf(f);
     const rk = riskInfo(friendRisk(f));
@@ -869,6 +1036,7 @@ function renderFriendChooser() {
     </div>
     <h2 class="pick-title" id="modal-title">今天去找谁玩？</h2>
     <p class="modal-sub">每个人都有自己的性格。越合拍、越熟，越容易玩到一块儿；性格不合或关系一般时，更容易闹别扭。好感 ≥60 还可以「请 TA 帮忙」；「送礼物」花零花钱、不耗体力，生日那周效果 ×2。</p>
+    ${leadBanner}
     <div class="friend-pick-list">${list}</div>
     <div class="modal-actions"><button class="btn btn-ghost" data-action="close-modal">再想想</button></div>`;
 }
@@ -882,7 +1050,9 @@ function renderPlaceChooser() {
     const fitText = fit ? '和你的性格很合拍' : misfit ? '和你的性格不太合拍' : '无功无过';
     const btn = locked
       ? `<button class="btn btn-soft btn-sm" disabled>${GRADE_NAMES[place.minGrade]}后开放</button>`
-      : `<button class="btn btn-primary btn-sm" data-action="pick-place" data-id="${place.id}">去这里 <span class="btn-arrow">→</span></button>`;
+      : state.stamina < place.cost
+        ? `<button class="btn btn-soft btn-sm" disabled>体力不足（需 ${place.cost}）</button>`
+        : `<button class="btn btn-primary btn-sm" data-action="pick-place" data-id="${place.id}">去这里 <span class="btn-arrow">→</span></button>`;
     return `<div class="place-pick ${locked ? 'locked' : ''}" style="--pc:${place.color};--psoft:${place.soft}">
       <div class="pp-icon">${place.icon}</div>
       <div class="pp-main">
@@ -1268,6 +1438,37 @@ function infoForeshadow() {
   };
 }
 
+function infoGrowth(key) {
+  if (!key) {
+    return {
+      icon: '🌱', title: '成长素养', tag: '面向未来', color: '#5c886c', soft: '#e3efe2',
+      desc: '五维是底色，这五项是「你把时间真正花在了哪儿」。它们都能练、都会退，并在学年画像、小升初分流与毕业去向里留下痕迹。',
+      rows: growthProfile(state).map(g => [`${g.meta.icon} ${g.meta.label}`, `${g.value}/100 · ${g.label} · ${g.meta.impact}`]),
+      tips: ['📚 学业力看语数英真实掌握度，不练会遗忘', '🏅 技艺力靠连击和瓶颈突破，每学年一次展演', '🪙 财商力管收支与风险，🫶 协作力靠牵头担责，💪 身心力决定精力上限']
+    };
+  }
+  const m = GROWTH_META[key];
+  if (!m) return null;
+  const g = growthLevel(state, key);
+  const rows = [[g.meta.icon + ' 当前水平', `${g.value}/100 · ${g.label}`], ['对以后的影响', g.meta.impact]];
+  if (key === 'academic') for (const x of SUBJECTS) rows.push([`${x.icon} ${x.name}`, `${Math.round((state.subjects || {})[x.id] || 0)}/100`]);
+  if (key === 'skill') {
+    const sk = state.skill || {};
+    const h = currentSkill(state);
+    rows.push(['当前手艺', h ? `${h.icon} ${h.name} · ${skillLevel(state).label}` : '还没有工具']);
+    rows.push(['连击 / 瓶颈', `${sk.streak || 0} 周 · ${sk.bottleneck ? '卡瓶颈，需 ¥10 找人点拨' : '顺畅'}`]);
+    rows.push(['留下的作品', `${(sk.works || []).length} 件`]);
+  }
+  if (key === 'finance') {
+    const f = state.finance || {};
+    rows.push(['现金 / 储蓄 / 欠债', `¥${state.pocket || 0} / ¥${f.saved || 0} / ¥${f.debt || 0}`]);
+    rows.push(['累计赚到 / 亏掉', `¥${f.earned || 0} / ¥${f.lost || 0}`]);
+  }
+  if (key === 'social') rows.push(['牵头次数', `${state.totals.lead || 0} 次`]);
+  if (key === 'wellness') rows.push(['精力上限', `${state.maxStamina || 10} 点 / 周`]);
+  return { icon: m.icon, title: m.label, tag: '成长素养', color: m.color, soft: m.soft, desc: m.desc, rows, tips: m.tips };
+}
+
 function buildInfoTopic(spec) {
   const parts = String(spec || '').split(':');
   const kind = parts[0], id = parts[1];
@@ -1294,6 +1495,7 @@ function buildInfoTopic(spec) {
     case 'sudden': return infoSudden();
     case 'foreshadow': return infoForeshadow();
     case 'dilemma': return (typeof DILEMMA_INFO !== 'undefined') ? DILEMMA_INFO : null;
+    case 'growth': return infoGrowth(id);
     default: return null;
   }
 }
@@ -1744,7 +1946,17 @@ function renderExamModal() {
   const s = state;
   const rating = ratingInfo(r.score);
   const b = ex.breakdown;
-  const parts = [['基础分', b.base == null ? 26 : b.base], ['学业底子', b.kPart], ['融会贯通', b.masteryPart || 0], ['脑力', b.iPart], ['毅力', b.wPart], ['心态', b.mPart], ['压力', b.stPart], ['天赋', b.tPart], ['临场运气', b.luckPart]];
+  const parts = [['基础分', b.base == null ? 26 : b.base], ['三科掌握度', b.kPart], ['融会贯通', b.masteryPart || 0], ['脑力', b.iPart], ['毅力', b.wPart], ['心态', b.mPart], ['压力', b.stPart], ['天赋', b.tPart], ['临场运气', b.luckPart]];
+  const subjRows = SUBJECTS.map(x => `<span class="exam-sub" style="--sc:${x.color}">${x.icon} ${x.name} <b>${Math.round((ex.subjects || s.subjects || {})[x.id] || 0)}</b></span>`).join('');
+  const report = ex.yearReport;
+  const growthHtml = report ? `<div class="year-report">
+      <div class="yr-head"><b>第 ${r.grade} 学年 · 成长画像</b><small>这六年真正攒下来的本事</small></div>
+      <div class="yr-grid">${report.levels.map(g => `<div class="yr-cell"><span>${g.meta.icon} ${g.meta.label}</span><div class="yr-bar"><i style="width:${g.value}%;background:${g.meta.color}"></i></div><b>${g.value} · ${g.label}</b></div>`).join('')}</div>
+    </div>` : '';
+  const trackHtml = ex.gradTrack ? `<div class="grad-track-box">
+      <span>${ex.gradTrack.icon}</span>
+      <div><b>小升初分流：${ex.gradTrack.name}</b><p>${ex.gradTrack.desc}</p><small>${ex.gradTrack.future}</small></div>
+    </div>` : '';
   const breakdownHtml = parts.map(([label, val]) => `<span><b>${label}</b>${signed(val)}</span>`).join('');
   const isFinal = r.grade === 6;
   const nextName = isFinal ? '' : GRADE_NAMES[r.grade + 1];
@@ -1774,7 +1986,10 @@ function renderExamModal() {
         <p>期末卷面得分。平时学业越扎实、心态越稳，分数就越好看。</p>
       </div>
     </div>
+    <div class="exam-subjects">${subjRows}</div>
     <div class="exam-breakdown">${breakdownHtml}</div>
+    ${growthHtml}
+    ${trackHtml}
     <div class="exam-rows">
       <div class="exam-row"><b>老师评语</b><p>${r.comment}</p></div>
       <div class="exam-row reaction-${r.reactionType}">
@@ -1885,6 +2100,10 @@ function renderEnd() {
   }).join('');
 
   const tagHtml = g.tags.map(t => `<span class="grad-tag">${t.icon} ${t.text}</span>`).join('');
+  const growthRows = (g.levels || growthProfile(s)).map(x => `<div class="grad-core-row"><span>${x.meta.icon} ${x.meta.label}</span><div class="bar"><i style="width:${x.value}%;background:${x.meta.color}"></i></div><b>${x.value}<small class="cap-of"> · ${x.label}</small></b></div>`).join('');
+  const track = g.track || s.gradTrack || pickGradTrack(s);
+  const trackBox = `<div class="grad-track-final"><span>${track.icon}</span><div><small>小升初去向</small><b>${track.name}</b><p>${track.future}</p></div></div>`;
+  const workHtml = (g.works || []).length ? `<div class="grad-works"><b>🏅 留下的作品与奖状</b>${g.works.map(w => `<span class="work-chip">${w.icon} ${w.name}</span>`).join('')}</div>` : '';
   const totals = g.totals;
   const activityChips = `<div class="chips" style="margin-top:12px">
     <span class="chip neutral">😊 毕业心情 ${Math.round(s.stats.mood)}</span>
@@ -1929,6 +2148,7 @@ function renderEnd() {
       </div>
 
       <div class="grad-tags">${tagHtml}</div>
+      ${trackBox}
 
       <div class="grad-stats-grid">
         <div class="grad-stat"><small>六年平均分</small><b>${g.avg}<span>分</span></b><em>综合评级 · ${ratingInfo(g.avg).label}</em></div>
@@ -1940,6 +2160,10 @@ function renderEnd() {
       <div class="grad-two-col">
         <div>
           <div class="grad-section-title">核心成长 <small>截止六年级毕业 · 数值 / 天赋最终上限</small></div>
+          <div class="grad-section-title">成长素养 <small>面向社会的五项积累</small></div>
+          <div class="grad-core-list">${growthRows}</div>
+          ${workHtml}
+          <div class="grad-section-title" style="margin-top:14px">核心成长 <small>截止六年级毕业 · 数值 / 天赋最终上限</small></div>
           <div class="grad-core-list">${coreRows}</div>
           ${activityChips}
         </div>
@@ -2000,7 +2224,8 @@ function openOnboarding() {
       <li><b>角色有自己的心愿</b>每两周冒出一个，卡片上标着「未完成 / 已完成」；满足会心情↑压力↓，到周数没满足就压力大增、心情大降，还可能闹情绪。</li>
       <li><b>家庭和朋友是后盾</b>零花钱看家里经济；闹情绪可以找家人 / 朋友倾诉（看关系和对方性格）；零花钱能买零食和爱好工具。</li>
       <li><b>突发与生日</b>每周都可能突然冒出事件（⚡ 不耗体力）；大家都有生日，生日当周送礼效果翻倍。看不懂的地方点一下就有说明。</li>
-      <li><b>两难与伏笔 ⚖️🔖</b>每周还有一件「只能选一样」的两难；有些选择会埋下伏笔，两三周后以回响的形式回来找你。</li>
+      <li><b>五条成长素养 🌱</b>学习排语数英三科（会遗忘、有错题本）、技艺练连击和瓶颈（每学年展演）、钱袋子管收支与风险，还能牵头做事、好好休息。它们都会影响小升初分流和毕业去向。</li>
+      <li><b>两难与伏笔 ⚖️🔖</b>每周还有一件「只能选一样」的两难；有些选择会埋下伏笔，三到五周后以回响的形式回来找你。</li>
     </ul>
     <div class="modal-actions">
       <button class="btn btn-ghost" data-action="onboarding-help">看完整规则</button>
@@ -2023,6 +2248,11 @@ function openHelp() {
       <li><b>朋友 👥</b>好感 ≥60 可「请 TA 帮忙」：补课、陪你散心、介绍新朋友（最多 4 位）；越合拍越不容易闹别扭，家人关系好也会遇事撑腰。</li>
       <li><b>突发事件 ⚡</b>每周都有约三成概率意外发生：朋友来敲门、家人说走就走、路上捡到钱包……不耗体力；还有三步连续故事（流浪猫 / 转学生 / 运动会），这次的选择会影响下一次。关系越好，好事越容易找上门，坏事越不容易发生。</li>
       <li><b>生日与送礼 🎂</b>自己、爸妈、朋友都有生日。每周可给同一个人送一次礼物（花零花钱）；生日当周送出的礼物，好感 / 亲密和心情翻倍。朋友卡片和小家里都能送。</li>
+      <li><b>学习 📚</b>不再是点一下就涨数字：语 / 数 / 英三科掌握度会遗忘；可选日常练一科、专攻错题、三科复习防退步，第 7 周起还能考前冲刺。期末分数按三科真实掌握度算，年级越高要求越严。</li>
+      <li><b>技艺 🏅</b>画画 / 练球 / 练琴 / 电脑靠熟练度和连击积累，断档会生疏；练到瓶颈光重复没用，得花 ¥10 找老师点拨。每学年第 8 周可报名展演，留下作品与奖状，通向特长班。</li>
+      <li><b>财商 🪙</b>「我的钱袋子」可存钱吃利息、攒够换大件、周末接小活，或接每周一个有机会也有坑的买卖；亏钱和欠债都是真的，欠债每周扣心情加压。</li>
+      <li><b>协作与身心 🤝💪</b>朋友面板里可「牵头做一件事」（张罗活动、替人说话、调解争执），成功长协作力、失败也有代价；体力条上的「💤 好好休息」花 2 体力换心情与身心力，身心力攒够会涨每周精力上限。</li>
+      <li><b>学年画像与小升初分流 🌱</b>每学年末出一份五项素养画像，六年级末按学业、技艺、协作 / 财商 / 身心的真实积累分流到重点班、特长班、综合实验班或普通班，并写进毕业去向。</li>
       <li><b>两难与伏笔 ⚖️🔖</b>每周会出现一件「只能选一样」的两难（两边都有好处和代价，拖到周末不选会两头落空）。有些选择还会埋下伏笔：过三到五周，它会在周初以一件回响事件回来，不耗体力，并有新的选择与后果——当初的选法真的会在后来生效。</li>
       <li><b>点击看说明</b>带虚线下划线或小 ⓘ 的属性、性格、天赋、家庭、物品、朋友、生日，点一下会弹出完整说明。</li>
       <li><b>状态与身体</b>心情好、压力低，学习和考试更稳；体质差学习打折，一周连学 3 次以上可能病倒；一年运动、社交太少，体质 / 魅力会掉（有兜底值）。</li>
@@ -2062,6 +2292,17 @@ function handleClick(ev) {
     case 'act-hobby': openHobbyChooser(); break;
     case 'end-week': onEndWeek(); break;
     case 'dilemma-choose': onDilemmaChoose(Number(el.dataset.idx)); break;
+    case 'open-study': openStudyPanel(); break;
+    case 'pick-study-sub': if (pending && pending.kind === 'chooser-study') { pending.sub = el.dataset.sub; setModal(renderStudyPanel(), { friend: true }); } break;
+    case 'study-choose': onStudyChoose(el.dataset.mode, pending && pending.sub); break;
+    case 'open-skill': openSkillPanel(); break;
+    case 'pick-skill': pickSkill(el.dataset.id); break;
+    case 'skill-choose': onSkillChoose(el.dataset.mode); break;
+    case 'open-finance': openFinancePanel(); break;
+    case 'finance-action': onFinanceAction(el.dataset.kind, el.dataset.arg); break;
+    case 'open-lead': openLeadChooser(); break;
+    case 'lead-choose': onLeadChoose(Number(el.dataset.idx)); break;
+    case 'do-rest': onRest(); break;
 
     case 'pick-friend': pickFriend(el.dataset.id); break;
     case 'pick-place': pickPlace(el.dataset.id); break;
@@ -2140,5 +2381,14 @@ window.__lifeSim = {
   FORESHADOW_META, ECHO_EVENTS, DILEMMA_TEMPLATES, DILEMMA_INFO,
   absTurn, foreshadowMeta, echoEventFor, plantForeshadow, echoDue, openEchoModal,
   pickDilemma, newDilemma, settleDilemmaTimeout, onDilemmaChoose,
-  dilemmaCardHtml, foreshadowBarHtml, renderGame
+  dilemmaCardHtml, foreshadowBarHtml, renderGame,
+  // 成长素养（v14）
+  GROWTH_KEYS, GROWTH_META, GROWTH_TIERS, SUBJECTS, STUDY_MODES, SKILL_LEVELS, SKILL_BOTTLENECKS,
+  SKILL_SHOWCASE_WEEK, SKILL_MODES, FINANCE_GOALS, FINANCE_JOBS, FINANCE_DEALS, GRADE_TRACKS,
+  LEAD_PROJECTS, growthValue, growthTier, growthLevel, growthProfile, subjectAvg, subjectById,
+  subjectCap, weakestSubject, gainSubject, refreshWrongBook, skillLevel, currentSkill, computeMaxStamina,
+  studyModeBlocked, openStudyPanel, onStudyChoose, skillModeBlocked, openSkillPanel, pickSkill,
+  onSkillChoose, financeGoal, generateFinanceDeal, currentFinanceDeal, openFinancePanel,
+  onFinanceAction, openLeadChooser, onLeadChoose, onRest, settleGrowthWeek, pickGradTrack,
+  renderStudyPanel, renderSkillPanel, renderFinancePanel, renderLeadChooser, growthStripHtml, financeStripHtml
 };

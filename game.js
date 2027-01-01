@@ -46,7 +46,12 @@ const EFFECT_META = {
   familyRel: { label: '家人亲密', icon: '🏠' },
   friendRel: { label: '朋友好感', icon: '🤝' },
   mastery:   { label: '融会贯通', icon: '🎯' },
-  pocket:    { label: '零花钱', icon: '🪙' }
+  pocket:    { label: '零花钱', icon: '🪙' },
+  academic:  { label: '学业力', icon: '📚' },
+  skillExp:  { label: '技艺力', icon: '🏅' },
+  finExp:    { label: '财商力', icon: '🪙' },
+  socialExp: { label: '协作力', icon: '🤝' },
+  wellExp:   { label: '身心力', icon: '💪' }
 };
 
 const EFFECT_ORDER = ['knowledge', 'intel', 'body', 'eq', 'charm', 'will', 'pro', 'create', 'craft', 'biz', 'mood', 'stress', 'familyRel', 'friendRel'];
@@ -341,9 +346,12 @@ function weekKey(s) { return `${s.grade}-${s.week}`; }
 function weeklyAllowance(s) {
   const base = ALLOWANCE_BY_ECONOMY[s.family.economy] || 0;
   if (base <= 0) return 0;
-  if (s.familyRel >= 80) return base + 1;
-  if (s.familyRel < 45) return Math.max(0, base - 1);
-  return base;
+  let out = base;
+  if (s.familyRel >= 80) out += 1;
+  if (s.familyRel < 45) out = Math.max(0, out - 1);
+  // 欠债时家里先扣下一部分零花钱抵债
+  if ((s.finance && s.finance.debt || 0) > 0) out = Math.max(0, out - Math.min(3, s.finance.debt));
+  return out;
 }
 
 /* ---------- 情绪困扰 ---------- */
@@ -732,13 +740,39 @@ function ensureSystems(s) {
   if (typeof s.weekToast !== 'string') s.weekToast = '';
   for (const f of s.friends || []) if (!f.birthday) f.birthday = rollBirthday();
   if (!s.totals) s.totals = {};
-  for (const k of ['study', 'friend', 'family', 'place', 'hobby', 'gift', 'sudden', 'echo', 'dilemma', 'dilemmaChosen', 'dilemmaTimeout']) {
+  for (const k of ['study', 'friend', 'family', 'place', 'hobby', 'gift', 'sudden', 'echo', 'dilemma', 'dilemmaChosen', 'dilemmaTimeout', 'studyMode',
+                   'skill', 'finance', 'financeDeal', 'lead', 'rest', 'showcase']) {
     if (typeof s.totals[k] !== 'number') s.totals[k] = 0;
   }
   // 伏笔与每周两难（v13）
   if (!Array.isArray(s.foreshadows)) s.foreshadows = [];
   if (s.dilemma === undefined) s.dilemma = null;
   if (!Array.isArray(s.recentDilemmas)) s.recentDilemmas = [];
+  // 成长素养（v14）
+  const subj = s.subjects || {};
+  s.subjects = {
+    chinese: typeof subj.chinese === 'number' ? subj.chinese : 20,
+    math: typeof subj.math === 'number' ? subj.math : 18,
+    english: typeof subj.english === 'number' ? subj.english : 16
+  };
+  const lp = s.lastPracticeTurn || {};
+  s.lastPracticeTurn = {
+    chinese: typeof lp.chinese === 'number' ? lp.chinese : -9,
+    math: typeof lp.math === 'number' ? lp.math : -9,
+    english: typeof lp.english === 'number' ? lp.english : -9
+  };
+  if (!Array.isArray(s.wrongBook)) s.wrongBook = [];
+  const sk = s.skill || {};
+  s.skill = Object.assign({ id: null, exp: 0, streak: 0, lastTurn: -9, bottleneck: false, breakGrade: 0, works: [], showcaseGrade: 0 }, sk);
+  if (!Array.isArray(s.skill.works)) s.skill.works = [];
+  const fi = s.finance || {};
+  s.finance = Object.assign({ saved: 0, exp: 0, debt: 0, goal: 'sketch', jobWeekKey: '', dealWeekKey: '', saveExpWeekKey: '', deal: null, earned: 0, lost: 0 }, fi);
+  if (typeof s.socialExp !== 'number') s.socialExp = 0;
+  if (typeof s.wellnessExp !== 'number') s.wellnessExp = 0;
+  if (!s.leadWeekKey) s.leadWeekKey = '';
+  if (!s.restWeekKey) s.restWeekKey = '';
+  if (!Array.isArray(s.yearReports)) s.yearReports = [];
+  if (s.gradTrack === undefined) s.gradTrack = null;
   return s;
 }
 
@@ -901,7 +935,21 @@ function createInitialState(birth) {
     history: [],
     exams: [],
     recentEvents: [],
-    totals: { study: 0, friend: 0, family: 0, place: 0, hobby: 0, gift: 0, sudden: 0, echo: 0, dilemma: 0, dilemmaChosen: 0, dilemmaTimeout: 0 },
+    // ---- 成长素养（v14）：面向进入社会的五项可经营属性 ----
+    subjects: { chinese: 20, math: 18, english: 16 }, // 三科掌握度 0–100
+    lastPracticeTurn: { chinese: -9, math: -9, english: -9 },
+    wrongBook: [],                                    // [{ subject, weeksLeft, note }]
+    skill: { id: null, exp: 0, streak: 0, lastTurn: -9, bottleneck: false, breakGrade: 0, works: [], showcaseGrade: 0 },
+    finance: { saved: 0, exp: 0, debt: 0, goal: 'sketch', jobWeekKey: '', dealWeekKey: '', saveExpWeekKey: '', deal: null, earned: 0, lost: 0 },
+    socialExp: 0,                                     // 协作力 0–100
+    wellnessExp: 0,                                   // 身心力 0–100
+    leadWeekKey: '',
+    restWeekKey: '',
+    yearReports: [],                                  // 每学年的成长画像
+    gradTrack: null,                                  // 小升初分流
+    totals: { study: 0, friend: 0, family: 0, place: 0, hobby: 0, gift: 0, sudden: 0, echo: 0,
+              dilemma: 0, dilemmaChosen: 0, dilemmaTimeout: 0, studyMode: 0,
+              skill: 0, finance: 0, financeDeal: 0, lead: 0, rest: 0, showcase: 0 },
     mastery: 0,
     introDone: false,
     finished: false,
@@ -1329,6 +1377,560 @@ function onDilemmaChoose(idx) {
 }
 
 /* ==========================================================================
+   成长素养（v14）：五项可经营属性的核心玩法
+   ========================================================================== */
+function growthValue(s, key) {
+  if (!s) return 0;
+  if (key === 'academic') return subjectAvg(s);
+  if (key === 'skill') return clamp((s.skill && s.skill.exp) || 0, 0, 100);
+  if (key === 'finance') return clamp((s.finance && s.finance.exp) || 0, 0, 100);
+  if (key === 'social') return clamp(s.socialExp || 0, 0, 100);
+  if (key === 'wellness') return clamp(s.wellnessExp || 0, 0, 100);
+  return 0;
+}
+function growthTier(value) {
+  let tier = 0;
+  for (let i = 0; i < GROWTH_TIERS.length; i++) if (value >= GROWTH_TIERS[i].min) tier = i;
+  return tier;
+}
+function growthLevel(s, key) {
+  const value = Math.round(growthValue(s, key));
+  const tier = growthTier(value);
+  return { key, value, tier, label: GROWTH_TIERS[tier].label, meta: GROWTH_META[key] };
+}
+function growthProfile(s) {
+  return GROWTH_KEYS.map(k => growthLevel(s, k));
+}
+function subjectCap(s) { return SUBJECT_CAPS[clamp((s.grade || 1) - 1, 0, SUBJECT_CAPS.length - 1)]; }
+function subjectAvg(s) {
+  const sub = (s && s.subjects) || {};
+  return SUBJECTS.reduce((acc, x) => acc + clamp(sub[x.id] || 0, 0, 100) * x.weight, 0);
+}
+function subjectById(id) { return SUBJECTS.find(x => x.id === id) || null; }
+function weakestSubject(s) {
+  return SUBJECTS.slice().sort((a, b) => ((s.subjects || {})[a.id] || 0) - ((s.subjects || {})[b.id] || 0))[0];
+}
+function gainSubject(s, id, delta, opts) {
+  const o = opts || {};
+  if (!s.subjects || !(id in s.subjects) || !delta) return 0;
+  const before = s.subjects[id];
+  s.subjects[id] = clamp(Math.round(before + delta), 0, subjectCap(s));
+  if (delta > 0 || o.practiced) s.lastPracticeTurn[id] = absTurn(s);
+  return s.subjects[id] - before;
+}
+function refreshWrongBook(s) {
+  if (!Array.isArray(s.wrongBook)) s.wrongBook = [];
+  const weak = SUBJECTS.slice().sort((a, b) => ((s.subjects || {})[a.id] || 0) - ((s.subjects || {})[b.id] || 0));
+  const add = weak.filter(x => (s.subjects[x.id] || 0) < 72).slice(0, 2);
+  s.wrongBook = s.wrongBook.filter(w => w.weeksLeft > 1 && add.some(a => a.id === w.subject));
+  for (const a of add) {
+    if (!s.wrongBook.some(w => w.subject === a.id)) {
+      s.wrongBook.push({ subject: a.id, weeksLeft: 2, note: `${a.name}还有没吃透的地方` });
+    }
+  }
+}
+function skillLevel(s) {
+  const exp = (s.skill && s.skill.exp) || 0;
+  let i = 0;
+  for (let j = 0; j < SKILL_LEVELS.length; j++) if (exp >= SKILL_LEVELS[j].min) i = j;
+  return Object.assign({}, SKILL_LEVELS[i], { exp, index: i });
+}
+function currentSkill(s) {
+  const owned = ownedHobbies(s);
+  if (!owned.length) return null;
+  const sk = s.skill || {};
+  return owned.find(h => h.id === sk.id) || owned[0];
+}
+function computeMaxStamina(s) {
+  const base = 10 + ((s.talent && s.talent.id === 'energy') ? 1 : 0);
+  return base + Math.min(2, Math.floor(((s.wellnessExp || 0) / 35)));
+}
+function growthGain(s, key, delta) {
+  if (key === 'social') s.socialExp = clamp((s.socialExp || 0) + delta, 0, 100);
+  else if (key === 'wellness') s.wellnessExp = clamp((s.wellnessExp || 0) + delta, 0, 100);
+  else if (key === 'finance' && s.finance) s.finance.exp = clamp((s.finance.exp || 0) + delta, 0, 100);
+  else if (key === 'skill' && s.skill) s.skill.exp = clamp((s.skill.exp || 0) + delta, 0, 100);
+}
+
+/* ---- 学习专研面板 ---- */
+function studyModeInfo(id) { return STUDY_MODES.find(m => m.id === id) || null; }
+function studyModeBlocked(s, mode) {
+  if (!mode) return '不存在的方案';
+  if (mode.id === 'weak' && !(s.wrongBook || []).length) return '错题本还是空的，先考一次或专攻一科吧';
+  if (mode.id === 'sprint' && s.week < 7) return '第 7 周起才能考前冲刺';
+  return null;
+}
+function openStudyPanel() {
+  const s = state;
+  if (!s || pending || s.stamina < 2) {
+    if (s) showToast('体力不够啦，先结束本周休息一下');
+    return false;
+  }
+  pending = { kind: 'chooser-study' };
+  setModal(renderStudyPanel(), { friend: true });
+  return true;
+}
+function onStudyChoose(modeId, subId) {
+  const s = state;
+  if (!s || !pending || pending.kind !== 'chooser-study') return false;
+  const mode = studyModeInfo(modeId);
+  const block = studyModeBlocked(s, mode);
+  if (block) { showToast(block); return false; }
+  if (s.stamina < mode.cost) { showToast('体力不够这个方案啦'); return false; }
+  let sub = subjectById(subId);
+  if (!sub) {
+    const w = (s.wrongBook || [])[0];
+    sub = subjectById(w && w.subject) || weakestSubject(s);
+  }
+  const now = absTurn(s);
+  const gains = [];
+  if (mode.id === 'daily') gains.push([sub.id, 7 + (s.stats.intel >= 65 ? 1 : 0)]);
+  else if (mode.id === 'weak') {
+    const ws = subjectById((s.wrongBook || [])[0] && s.wrongBook[0].subject) || weakestSubject(s);
+    gains.push([ws.id, 10]);
+    s.wrongBook = (s.wrongBook || []).filter(w => w.subject !== ws.id);
+  } else if (mode.id === 'review') {
+    for (const sj of SUBJECTS) gains.push([sj.id, 1]);
+    s.lastPracticeTurn = { chinese: now, math: now, english: now };
+  } else if (mode.id === 'sprint') gains.push([sub.id, 14]);
+
+  const diffs = [];
+  for (const [id, val] of gains) {
+    const d = gainSubject(s, id, val, { practiced: true });
+    if (d) { s.subjects[id] = clamp(s.subjects[id], 0, 100); }
+    const meta = subjectById(id);
+    diffs.push({ key: id, label: meta.name, delta: d, good: d > 0 });
+  }
+  const moodDiffs = applyEffects({ mood: mode.mood, stress: mode.stress }, { sourceType: 'study' });
+  for (const d of moodDiffs) if (!diffs.some(x => x.key === d.key)) diffs.push(d);
+  s.lastPracticeTurn[sub.id] = now;
+
+  pending = null;
+  closeModal();
+  spendStamina(mode.cost);
+  s.totals.studyMode = (s.totals.studyMode || 0) + 1;
+  if (!Array.isArray(s.weekLog)) s.weekLog = [];
+  s.weekLog.push({
+    type: 'study-mode', icon: mode.icon,
+    title: `${mode.name} · ${mode.id === 'review' ? '三科' : sub.name}`,
+    summary: mode.id === 'weak' ? '把最薄弱的那块啃了一遍，错题本薄了一页。' : mode.desc,
+    diffs: diffs.filter(d => d.delta !== 0), valence: 0
+  });
+  renderGame();
+  saveGame();
+  beginEvent('study', { cost: mode.cost, mode: mode.id, subject: sub.id });
+  return true;
+}
+
+/* ---- 技艺专精面板 ---- */
+function skillModeInfo(id) { return SKILL_MODES.find(m => m.id === id) || null; }
+function skillModeBlocked(s, mode) {
+  if (!mode) return '不存在的练法';
+  if (!currentSkill(s)) return '还没有爱好工具，先去零花钱商店买一件';
+  if (mode.id === 'breakthrough') {
+    if (!s.skill.bottleneck) return '还没卡瓶颈，多练几周再来';
+    if ((s.pocket || 0) < 10) return '请老师 / 看展需要 ¥10';
+  }
+  if (mode.id === 'showcase') {
+    if (s.week !== SKILL_SHOWCASE_WEEK) return `展演只在每学年第 ${SKILL_SHOWCASE_WEEK} 周报名`;
+    if ((s.skill.exp || 0) < 35) return '熟练度要到 35 才拿得出手';
+    if (s.skill.showcaseGrade === s.grade) return '这学年的展演已经报过名了';
+  }
+  return null;
+}
+function openSkillPanel() {
+  const s = state;
+  if (!s || pending || s.stamina < 2) {
+    if (s) showToast('体力不够啦，先结束本周休息一下');
+    return false;
+  }
+  const owned = ownedHobbies(s);
+  if (!owned.length) { showToast('还没有爱好工具，先去零花钱商店看看'); return false; }
+  if (!owned.some(h => h.id === (s.skill && s.skill.id))) s.skill.id = owned[0].id;
+  pending = { kind: 'chooser-skill' };
+  setModal(renderSkillPanel(), { friend: true });
+  return true;
+}
+function pickSkill(id) {
+  const s = state;
+  if (!s || !pending || pending.kind !== 'chooser-skill') return false;
+  if (!ownedHobbies(s).some(h => h.id === id)) return false;
+  if (s.skill.id !== id) {
+    s.skill.id = id;
+    s.skill.streak = 0; // 换手艺要重新找手感
+    showToast('换了手艺，连击从零开始');
+  }
+  setModal(renderSkillPanel(), { friend: true });
+  return true;
+}
+function onSkillChoose(modeId) {
+  const s = state;
+  if (!s || !pending || pending.kind !== 'chooser-skill') return false;
+  const mode = skillModeInfo(modeId);
+  const block = skillModeBlocked(s, mode);
+  if (block) { showToast(block); return false; }
+  if (s.stamina < mode.cost) { showToast('体力不够啦'); return false; }
+  const h = currentSkill(s);
+  const now = absTurn(s);
+  const sk = s.skill;
+  const diffs = [];
+  let title = '', summary = '', valence = 0;
+
+  if (mode.id === 'practice') {
+    const broke = sk.streak > 0 && (now - sk.lastTurn) >= 2;
+    if (broke) { sk.streak = 0; growthGain(s, 'skill', -2); }
+    const before = sk.exp;
+    sk.exp = clamp(sk.exp + 5 + (sk.streak >= 2 ? 2 : 0), 0, 100); // 第 3 周连练起额外 +2
+    sk.streak += 1;
+    sk.lastTurn = now;
+    const eff = h.id === 'sport' ? { body: 1, mood: 1 } : { charm: 1, mood: 1 };
+    diffs.push.apply(diffs, applyEffects(eff, { sourceType: 'hobby' }));
+    if (sk.exp - before) diffs.push({ key: 'skillExp', label: '技艺力', delta: sk.exp - before, good: true });
+    title = `练${h.name} · 第 ${sk.streak} 周`;
+    summary = broke ? '隔了一阵没练，手感生疏了些，不过重新捡了回来。' : '一遍一遍地练，手上越来越有分寸。';
+  } else if (mode.id === 'breakthrough') {
+    s.pocket = Math.max(0, (s.pocket || 0) - 10);
+    const before = sk.exp;
+    sk.exp = clamp(sk.exp + 14, 0, 100);
+    sk.bottleneck = false;
+    // breakGrade 记录已经突破过的最高瓶颈阈值，避免突破后又立刻卡在同一个坎上
+    const cleared = SKILL_BOTTLENECKS.filter(th => th <= sk.exp);
+    if (cleared.length) sk.breakGrade = Math.max(sk.breakGrade || 0, cleared[cleared.length - 1]);
+    sk.lastTurn = now;
+    sk.streak += 1;
+    diffs.push({ key: 'pocket', label: '零花钱', delta: -10, good: false });
+    if (sk.exp - before) diffs.push({ key: 'skillExp', label: '技艺力', delta: sk.exp - before, good: true });
+    diffs.push.apply(diffs, applyEffects({ mood: 2, stress: -1 }, { sourceType: 'hobby' }));
+    title = `请人点拨 · ${h.name}`;
+    summary = '老师一眼点破了卡住你的地方，练了这么久，忽然就通了。';
+    valence = 1;
+  } else if (mode.id === 'showcase') {
+    const before = sk.exp;
+    sk.exp = clamp(sk.exp + 8, 0, 100);
+    sk.showcaseGrade = s.grade;
+    sk.lastTurn = now;
+    const lv = skillLevel(s);
+    const work = { name: `${GRADE_NAMES[s.grade]} · ${h.name}${lv.index >= 3 ? '入选作品' : '习作'}`, icon: h.icon, grade: s.grade, tier: lv.label };
+    sk.works.push(work);
+    s.totals.showcase = (s.totals.showcase || 0) + 1;
+    diffs.push({ key: 'skillExp', label: '技艺力', delta: sk.exp - before, good: true });
+    diffs.push.apply(diffs, applyEffects({ charm: 2, mood: 5, stress: -1 }, { sourceType: 'hobby' }));
+    title = `展演 · ${work.name}`;
+    summary = `你把${h.name}交了出去，${lv.index >= 3 ? '还被老师贴在了展示栏上' : '不管结果如何，这一年的功夫有了落点'}。`;
+    valence = 1;
+  }
+  // 跨过瓶颈阈值 → 进入瓶颈，光重复没用
+  for (const th of SKILL_BOTTLENECKS) {
+    if (sk.exp >= th && sk.breakGrade < th && !sk.bottleneck) {
+      sk.bottleneck = true;
+      sk.breakGrade = th;
+      summary += ' 不过越往上越吃劲，光靠重复练不动了，得找人点拨。';
+      break;
+    }
+  }
+  if (h.id === 'sport' && !s.yearCounts) s.yearCounts = { sport: 0, social: 0 };
+  if (h.id === 'sport' && s.yearCounts) s.yearCounts.sport += 1;
+
+  pending = null;
+  closeModal();
+  spendStamina(mode.cost);
+  s.totals.skill = (s.totals.skill || 0) + 1;
+  s.totals.hobby = (s.totals.hobby || 0) + 1;
+  if (!Array.isArray(s.weekLog)) s.weekLog = [];
+  s.weekLog.push({ type: 'skill', hobby: h.id, icon: h.icon, title, summary, diffs: diffs.filter(d => d.delta !== 0), valence });
+  renderGame();
+  saveGame();
+  showToast(mode.id === 'showcase' ? `🎪 ${title}` : `🏅 ${title}`);
+  return true;
+}
+
+/* ---- 财商经营面板 ---- */
+function financeGoal(id) { return FINANCE_GOALS.find(g => g.id === id) || FINANCE_GOALS[0]; }
+function generateFinanceDeal(s) {
+  const f = s.finance || {};
+  const cands = FINANCE_DEALS.filter(d => (d.minGrade || 1) <= s.grade);
+  if (!cands.length) return null;
+  const recent = new Set((f.recent || []).slice(-3));
+  const pool = cands.filter(d => !recent.has(d.id));
+  const pick = pickOne(pool.length ? pool : cands);
+  f.deal = Object.assign({}, pick, { weekKey: weekKey(s) });
+  f.recent = (f.recent || []).concat(pick.id).slice(-5);
+  return f.deal;
+}
+function currentFinanceDeal(s) {
+  const d = s.finance && s.finance.deal;
+  if (d && d.weekKey === weekKey(s)) return d;
+  return generateFinanceDeal(s);
+}
+function openFinancePanel() {
+  const s = state;
+  if (!s || pending) return false;
+  currentFinanceDeal(s);
+  pending = { kind: 'chooser-finance' };
+  setModal(renderFinancePanel(), { friend: true });
+  return true;
+}
+function onFinanceAction(kind, arg) {
+  const s = state;
+  if (!s || !pending || pending.kind !== 'chooser-finance') return false;
+  const f = s.finance;
+  const wk = weekKey(s);
+  const diffs = [];
+  let title = '', text = '', valence = 0;
+  const money = (delta, label) => {
+    if (!delta) return;
+    const before = s.pocket || 0;
+    s.pocket = clamp(before + delta, 0, 999);
+    const d = s.pocket - before;
+    if (d) diffs.push({ key: 'pocket', label: label || '零花钱', delta: d, good: d > 0 });
+  };
+  const exp = (delta) => {
+    const before = f.exp;
+    f.exp = clamp(f.exp + delta, 0, 100);
+    if (f.exp !== before) diffs.push({ key: 'finExp', label: '财商力', delta: f.exp - before, good: true });
+  };
+
+  if (kind === 'save') {
+    const amt = clamp(Number(arg) || 5, 1, s.pocket || 0);
+    if (amt <= 0) { showToast('手头没有可存的钱'); return false; }
+    s.pocket -= amt; f.saved += amt;
+    diffs.push({ key: 'pocket', label: '零花钱', delta: -amt, good: false });
+    if (f.saveExpWeekKey !== wk) { f.saveExpWeekKey = wk; exp(amt >= 5 ? 2 : 1); }
+    diffs.push.apply(diffs, applyEffects({ mood: 1, stress: -1 }, { sourceType: 'none' }));
+    title = `存进储蓄罐 ¥${amt}`;
+    text = `铁盒里又沉了一点。攒着不花需要忍住，但心里也多了一份踏实。`;
+    valence = 1;
+  } else if (kind === 'withdraw') {
+    const amt = clamp(Number(arg) || 5, 1, f.saved || 0);
+    if (amt <= 0) { showToast('储蓄罐里是空的'); return false; }
+    f.saved -= amt; money(amt, '储蓄取出');
+    title = `从储蓄罐取出 ¥${amt}`;
+    text = '攒了这么久，总算到了要用它的时候。';
+  } else if (kind === 'redeem') {
+    const goal = financeGoal(arg);
+    if (f.saved < goal.amount) { showToast(`还差 ¥${goal.amount - f.saved} 才够${goal.name}`); return false; }
+    if (hasItem(s, goal.item)) { showToast('这件东西家里已经有了'); return false; }
+    f.saved -= goal.amount;
+    s.items = (s.items || []).concat(goal.item);
+    exp(6);
+    diffs.push.apply(diffs, applyEffects({ mood: 4, stress: -2 }, { sourceType: 'none' }));
+    title = `兑现目标：${goal.icon} ${goal.name}`;
+    text = '看着储蓄罐一点点装满，再到今天真正把它带回家，你第一次尝到「等一等」的回报。';
+    valence = 1;
+  } else if (kind === 'job') {
+    if (f.jobWeekKey === wk) { showToast('这周已经接过小活了'); return false; }
+    const job = FINANCE_JOBS[(s.grade + (s.week - 1)) % FINANCE_JOBS.length];
+    const pay = job.pay + Math.floor((f.exp || 0) / 35) + Math.floor((s.grade - 1) / 2);
+    f.jobWeekKey = wk;
+    money(pay, '打工收入');
+    exp(job.exp);
+    diffs.push.apply(diffs, applyEffects({ mood: -2, stress: 2, body: -1 }, { sourceType: 'none' }));
+    title = `${job.icon} ${job.text}`;
+    text = `忙了一阵，挣到 ¥${pay}。钱来得不容易，花的时候也更知道掂量。`;
+  } else if (kind === 'deal') {
+    const d = currentFinanceDeal(s);
+    if (!d) { showToast('这周没有机会'); return false; }
+    if (f.dealWeekKey === wk) { showToast('这周的机会已经处理过了'); return false; }
+    f.dealWeekKey = wk;
+    const take = Number(arg) === 1;
+    if (take) {
+      if ((s.pocket || 0) < d.stake) { showToast(`手头不到 ¥${d.stake}，接不了这个`); return false; }
+      money(-d.stake, '本金');
+      const chance = clamp(d.success + ((f.exp || 0) - 30) / 280 + ((s.wellnessExp || 0) >= 55 ? 0.03 : 0), 0.12, 0.92);
+      const win = Math.random() < chance;
+      if (win) {
+        const profit = d.stake + 2 + Math.floor((f.exp || 0) / 40);
+        money(profit, '回报');
+        f.earned = (f.earned || 0) + profit;
+        exp(5);
+        text = d.win;
+        valence = 1;
+      } else {
+        f.lost = (f.lost || 0) + d.stake;
+        exp(1);
+        diffs.push.apply(diffs, applyEffects({ mood: -3, stress: 2 }, { sourceType: 'none' }));
+        text = d.lose;
+        valence = -1;
+      }
+      title = `${d.icon} ${d.title} · ${win ? '划算' : '踩了坑'}`;
+      s.totals.financeDeal = (s.totals.financeDeal || 0) + 1;
+    } else {
+      f.deal = null;
+      exp(d.id === 'deal_trick' ? 4 : 2);
+      diffs.push.apply(diffs, applyEffects({ mood: 1 }, { sourceType: 'none' }));
+      title = `${d.icon} 没接「${d.title}」`;
+      text = d.id === 'deal_trick' ? '多问了一句、没急着掏钱，这种警觉比赚几块钱更值。' : '忍住没动心，钱还安安稳稳躺在口袋里。';
+      valence = 1;
+    }
+  } else if (kind === 'repay') {
+    if ((f.debt || 0) <= 0) { showToast('没有欠债'); return false; }
+    if ((s.pocket || 0) < 5) { showToast('手头不够 ¥5 还债'); return false; }
+    money(-5, '还债');
+    f.debt = Math.max(0, f.debt - 5);
+    exp(2);
+    diffs.push.apply(diffs, applyEffects({ stress: -2, mood: 1 }, { sourceType: 'none' }));
+    title = '还掉 ¥5 欠款';
+    text = '肩上轻了一点。以后借钱之前，会先想想怎么还。';
+    valence = 1;
+  } else return false;
+
+  pending = null;
+  closeModal();
+  s.totals.finance = (s.totals.finance || 0) + 1;
+  if (!Array.isArray(s.weekLog)) s.weekLog = [];
+  s.weekLog.push({ type: 'finance', icon: '🪙', title, summary: brief(text, 60), diffs: diffs.filter(d => d.delta !== 0), valence });
+  renderGame();
+  saveGame();
+  showToast(`🪙 ${title}`);
+  return true;
+}
+
+/* ---- 协作力：牵头做一件事 ---- */
+const LEAD_PROJECTS = [
+  { title: '张罗一次班级活动', desc: '班里想办一次读书分享，没人愿意牵头，你站了出来。', ok: '你排场地、分任务、挨个催，活动那天全班都到齐了。老师说「有你在事情就有着落」。', no: '临到当天有人爽约，场面有点乱，你忙了一整天还是没兜住。' },
+  { title: '替被起外号的同学说话', desc: '新同学又被围着取笑，你决定不再只是旁观。', ok: '你把话讲清楚，也拉了两位同学一起挡在前面。事情平了，班里看你的眼神不一样了。', no: '起哄的人反过来把矛头对准你，闹到了老师那里，几天里都不太好受。' },
+  { title: '调解朋友的争执', desc: '两位好朋友因为一件事僵住了，都来找你评理。', ok: '你没急着站队，先让两边把话说完，最后拉他们一起吃了顿饭。', no: '说了一句偏向的话，两边都不太满意，好几周没一起玩。' }
+];
+function openLeadChooser() {
+  const s = state;
+  if (!s || (pending && pending.kind !== 'chooser-friend') || s.stamina < 2) { if (s) showToast('体力不够啦'); return false; }
+  if (s.leadWeekKey === weekKey(s)) { showToast('这周已经牵头过一次了'); return false; }
+  if (!s.friends || !s.friends.length) { showToast('还没有可以一起做事的朋友'); return false; }
+  pending = { kind: 'chooser-lead' };
+  setModal(renderLeadChooser(), { friend: true });
+  return true;
+}
+function onLeadChoose(idx) {
+  const s = state;
+  if (!s || !pending || pending.kind !== 'chooser-lead') return false;
+  const proj = LEAD_PROJECTS[clamp(Number(idx) || 0, 0, LEAD_PROJECTS.length - 1)];
+  if (s.leadWeekKey === weekKey(s)) return false;
+  if (s.stamina < 2) { showToast('体力不够啦'); return false; }
+  const avgRel = mean((s.friends || []).map(f => f.relation));
+  const chance = clamp(0.44 + (s.socialExp || 0) / 190 + avgRel / 320, 0.25, 0.86);
+  const win = Math.random() < chance;
+  const diffs = [];
+  const seBefore = s.socialExp || 0;
+  s.socialExp = clamp(seBefore + (win ? 9 : 3), 0, 100);
+  diffs.push({ key: 'socialExp', label: '协作力', delta: s.socialExp - seBefore, good: true });
+  if (win) {
+    for (const f of s.friends) f.relation = clamp(f.relation + 2, 0, 100);
+    diffs.push({ key: 'friendRel', label: '朋友好感', delta: 2, good: true });
+    diffs.push.apply(diffs, applyEffects({ mood: 4, stress: 1 }, { sourceType: 'friend' }));
+  } else {
+    diffs.push.apply(diffs, applyEffects({ mood: -3, stress: 3 }, { sourceType: 'friend' }));
+  }
+  s.leadWeekKey = weekKey(s);
+  pending = null;
+  closeModal();
+  spendStamina(2);
+  s.totals.lead = (s.totals.lead || 0) + 1;
+  s.totals.friend = (s.totals.friend || 0) + 1;
+  if (!Array.isArray(s.weekLog)) s.weekLog = [];
+  s.weekLog.push({ type: 'lead', icon: '🤝', title: `牵头：${proj.title}`, summary: win ? proj.ok : proj.no, diffs: diffs.filter(d => d.delta !== 0), valence: win ? 1 : -1 });
+  renderGame();
+  saveGame();
+  showToast(win ? '🤝 这事你张罗成了' : '🤝 没兜住，也算长了经验');
+  return true;
+}
+
+/* ---- 身心力：好好休息 ---- */
+function onRest() {
+  const s = state;
+  if (!s || pending) return false;
+  if (s.restWeekKey === weekKey(s)) { showToast('这周已经好好休息过了'); return false; }
+  if (s.stamina < 2) { showToast('体力不够啦'); return false; }
+  const before = s.wellnessExp || 0;
+  s.wellnessExp = clamp(before + 5, 0, 100);
+  const diffs = [{ key: 'wellExp', label: '身心力', delta: s.wellnessExp - before, good: true }];
+  diffs.push.apply(diffs, applyEffects({ mood: 3, stress: -5 }, { sourceType: 'none' }));
+  s.restWeekKey = weekKey(s);
+  spendStamina(2);
+  s.totals.rest = (s.totals.rest || 0) + 1;
+  if (!Array.isArray(s.weekLog)) s.weekLog = [];
+  s.weekLog.push({ type: 'rest', icon: '💪', title: '早睡一次，好好休息', summary: '放下练习册，洗个热水澡早早躺下。第二天醒来，整个人都松快了。', diffs: diffs.filter(d => d.delta !== 0), valence: 1 });
+  renderGame();
+  saveGame();
+  showToast('💪 好好休息了一下');
+  return true;
+}
+
+/* ---- 每周末的素养结算 ---- */
+function settleGrowthWeek(s) {
+  const notes = [];
+  const now = absTurn(s);
+  // 1) 三科遗忘
+  let decayed = 0;
+  for (const sj of SUBJECTS) {
+    const raw = ((s.lastPracticeTurn || {})[sj.id] ?? -9);
+    const gap = raw < 0 ? 1 : now - raw;
+    const extra = Math.floor((s.grade - 1) / 2); // 高年级遗忘更快，不能靠一次复习躺到毕业
+    const loss = gap <= 0 ? 0 : (gap === 1 ? 2 : 3) + extra;
+    if (loss > 0 && (s.subjects[sj.id] || 0) > 0) {
+      const before = s.subjects[sj.id];
+      s.subjects[sj.id] = Math.max(0, before - loss);
+      decayed += before - s.subjects[sj.id];
+    }
+  }
+  if (decayed >= 3) notes.push(`📚 有阵子没碰功课，三科掌握度掉了 ${decayed}`);
+  s.wrongBook = (s.wrongBook || []).map(w => Object.assign({}, w, { weeksLeft: w.weeksLeft - 1 })).filter(w => w.weeksLeft > 0);
+  // 2) 技艺连击 / 生疏
+  const sk = s.skill || {};
+  if (sk.streak > 0 && (now - (sk.lastTurn ?? -9)) >= 2) {
+    sk.streak = 0;
+    sk.exp = Math.max(0, (sk.exp || 0) - 2);
+    notes.push('🏅 隔了两周没练，手艺有点生疏');
+  }
+  // 3) 储蓄利息与债务
+  const f = s.finance || {};
+  if ((f.saved || 0) >= 10) {
+    const rate = 0.005 + clamp((f.exp || 0) / 100, 0, 1) * 0.005;
+    const interest = Math.min(3, Math.floor(f.saved * rate));
+    if (interest > 0) { f.saved += interest; notes.push(`🪙 储蓄利息 +¥${interest}`); }
+  }
+  if ((f.debt || 0) > 0) {
+    s.stats.mood = clamp(s.stats.mood - 2, 0, 100);
+    s.stats.stress = clamp(s.stats.stress + 2, 0, 100);
+    notes.push(`🪙 还欠着 ¥${f.debt}，心里总惦记`);
+  }
+  f.deal = null; // 下周换一个新的机会 / 陷阱
+  // 4) 身心力：只有好好休息或真去运动才长，光坐着画画不算；硬撑 / 高压扣分
+  const log = s.weekLog || [];
+  const rested = log.some(e => e.type === 'rest');
+  const exercised = log.some(e => (e.type === 'skill' && e.hobby === 'sport')
+    || (e.type === 'place' && SPORT_PLACES.includes(e.eventId || '')));
+  const strained = log.some(e => (e.type === 'study-mode' && /冲刺/.test(e.title || ''))
+    || (e.type === 'dilemma' && /睡前|熬夜/.test(e.title || ''))) || s.stats.stress >= 75;
+  const cared = rested || exercised;
+  const wDelta = (rested ? 3 : 0) + (exercised ? 2 : 0) - (strained ? 3 : 0) + (!cared && !strained ? -1 : 0);
+  if (wDelta) {
+    const before = s.wellnessExp || 0;
+    s.wellnessExp = clamp(before + wDelta, 0, 100);
+    const newMax = computeMaxStamina(s);
+    if (newMax > (s.maxStamina || 10)) notes.push(`💪 作息稳住了，精力上限涨到 ${newMax}`);
+  }
+  s.maxStamina = computeMaxStamina(s);
+  return notes;
+}
+
+/* ---- 小升初分流 ---- */
+function pickGradTrack(s) {
+  const g = (k) => growthValue(s, k);
+  const avg = s.exams && s.exams.length ? mean(s.exams.map(e => e.score)) : (s.exams && s.exams[s.exams.length - 1] ? s.exams[s.exams.length - 1].score : 0);
+  const lastScore = s.exams && s.exams.length ? s.exams[s.exams.length - 1].score : 0;
+  const works = (s.skill && s.skill.works || []).length;
+  const tr = (id) => GRADE_TRACKS.find(x => x.id === id);
+  const ac = g('academic'), sk = g('skill'), fi = g('finance'), so = g('social'), we = g('wellness');
+  // 先看你真正把时间押在了哪里，再看分数
+  if (sk >= 60 && (works >= 2 || sk >= 75) && ac < 95) return tr('specialty');
+  if (so >= 55 && fi >= 50 && we >= 45) return tr('comprehensive');
+  if (ac >= 75 && (lastScore >= 84 || avg >= 82)) return tr('key');
+  if (sk >= 60) return tr('specialty');
+  if ((so >= 60 && fi >= 45) || (so >= 60 && we >= 45) || (fi >= 60 && we >= 45)) return tr('comprehensive');
+  return tr('regular');
+}
+
+/* ==========================================================================
    属性结算
    ========================================================================== */
 function studyMult() {
@@ -1565,7 +2167,7 @@ function buildReaction(score, s) {
 /* ==========================================================================
    存档
    ========================================================================== */
-const SAVE_VERSION = 7;
+const SAVE_VERSION = 8;
 function saveGame() {
   try {
     if (!state || !state.introDone || state.finished) return;
@@ -1646,6 +2248,7 @@ function continueGame() {
   showScreen('game');
   if (!state.wish && !state.wishCooldown) newWish(state);
   if (!state.dilemma && state.introDone) newDilemma(state);
+  state.maxStamina = computeMaxStamina(state);
   state.weekToast = '';
   renderGame();
   showToast('欢迎回来，继续你的人生');
@@ -2012,6 +2615,10 @@ function onEndWeek() {
     archiveWeek();
     s.weeksPlayed = (s.weeksPlayed || 0) + 1;
 
+    // ---- 成长素养周结算：遗忘、技艺生疏、储蓄利息、债务、作息（须在本周周记清空前算） ----
+    const growthNotes = settleGrowthWeek(s);
+    if (growthNotes.length) notes.push.apply(notes, growthNotes);
+
     // 周末恢复（和成长一样按学年周数缩放；难过时心情恢复减半）
     const rec = round2(2 * turnScale());
     const recMood = s.emotions.some(e => e.type === 'sad') ? round2(rec * 0.5) : rec;
@@ -2076,17 +2683,19 @@ function onEndWeek() {
 }
 
 /* 期末考试：分数构成。属性基准随标度上调（STAT_BASE），权重相应减小，保证分数仍在 0–100 */
-const EXAM_BASE = 26;
-const EXAM_K_KNOW = 0.5;
-const EXAM_K_INTEL = 0.12;
-const EXAM_K_WILL = 0.09;
-const EXAM_K_MOOD = 0.06;
+const EXAM_BASE = 18;
+const EXAM_K_KNOW = 0.90;      // 由三科加权掌握度驱动，是期末分的绝对主力
+const EXAM_GRADE_DEMAND = 0.07; // 年级越高，同样的掌握度折算的分越少（要求更严）
+const SUBJECT_CAPS = [45, 60, 72, 84, 94, 100]; // 每学年的掌握度天花板，逐年抬高
+const EXAM_K_INTEL = 0.09;
+const EXAM_K_WILL = 0.06;
+const EXAM_K_MOOD = 0.04;
 const EXAM_FREE_STRESS = 55;
 const EXAM_K_STRESS = 0.14;
 
 function examParts(s) {
   const masteryPart = clamp(Math.round(s.mastery || 0), 0, 8);
-  const kPart = Math.round(Math.min(100, s.stats.knowledge) * EXAM_K_KNOW);
+  const kPart = Math.round(subjectAvg(s) / (1 + (s.grade - 1) * EXAM_GRADE_DEMAND) * EXAM_K_KNOW);
   const iPart = Math.round((s.stats.intel - STAT_BASE) * EXAM_K_INTEL);
   const wPart = Math.round((s.stats.will - STAT_BASE) * EXAM_K_WILL);
   const mPart = Math.round((s.stats.mood - 50) * EXAM_K_MOOD);
@@ -2124,6 +2733,16 @@ function startExam() {
   s.exams.push(record);
   s.stats.knowledge = 0;
   s.mastery = 0;
+  // 考试暴露薄弱科，记入错题本；三科掌握度跨学年保留，但高年级要求更高
+  refreshWrongBook(s);
+  // 学年画像 + 六年级小升初分流
+  const report = { grade: s.grade, score, levels: growthProfile(s), track: null };
+  if (s.grade === 6) {
+    s.gradTrack = pickGradTrack(s);
+    report.track = s.gradTrack;
+  }
+  s.yearReports = (s.yearReports || []).filter(r => r.grade !== s.grade);
+  s.yearReports.push(report);
   // 学期翻篇：没完成的心愿不再追究（不罚款），新学期重新开始
   s.wish = null;
   s.wishCooldown = 0;
@@ -2150,6 +2769,9 @@ function startExam() {
     reactionDiffs,
     vacationDiffs,
     breakdown: Object.assign({}, parts, { luckPart }),
+    subjects: Object.assign({}, s.subjects),
+    yearReport: report,
+    gradTrack: s.gradTrack,
     newFriend,
     newFriendNote,
     nextGrade: s.grade < 6 ? s.grade + 1 : null
@@ -2187,6 +2809,13 @@ function onExamContinue() {
   state.dilemma = null;        // 新学期换新的两难
   state.stats.knowledge = 0;
   state.mastery = 0;
+  state.finance = state.finance || {};
+  state.finance.deal = null;
+  state.skill = state.skill || {};
+  state.skill.bottleneck = false;
+  state.skill.breakGrade = 0;
+  state.maxStamina = computeMaxStamina(state);
+  state.stamina = state.maxStamina;
   newWish(state);
   newDilemma(state);
 
@@ -2316,8 +2945,19 @@ function buildGraduation(s) {
     else focusWord = '把最多的时间留给了外面的世界';
   }
 
-  const summary = `${s.name}的小学六年，从「${s.family.name}」出发，${focusWord}，最后长成了「${title}」。` +
-    (best ? ` 最亮的一刻，是${GRADE_NAMES[best.grade]}期末考试考出 ${best.score} 分的那天。` : '');
+  const levels = growthProfile(s);
+  const topGrowth = levels.slice().sort((a, b) => b.value - a.value)[0];
+  const track = s.gradTrack || pickGradTrack(s);
+  const works = (s.skill && s.skill.works) || [];
+  if (topGrowth && topGrowth.value >= 40) addTag(topGrowth.meta.icon, topGrowth.meta.label + '突出');
+  if (works.length >= 2) addTag('🏅', '留下 ' + works.length + ' 件作品');
+  if ((s.finance && s.finance.saved || 0) >= 40) addTag('🪙', '会攒钱的小主人');
+  if ((s.socialExp || 0) >= 55) addTag('🤝', '能把事张罗起来');
+  if ((s.wellnessExp || 0) >= 55) addTag('💪', '作息稳、底子好');
 
-  return { avg, best, avgRel, topFriend, totals, title, tags: tags.slice(0, 4), summary, focusWord };
+  const summary = `${s.name}的小学六年，从「${s.family.name}」出发，${focusWord}，最后长成了「${title}」。` +
+    (best ? ` 最亮的一刻，是${GRADE_NAMES[best.grade]}期末考试考出 ${best.score} 分的那天。` : '') +
+    ` 毕业去向：${track.icon}${track.name}——${track.future}`;
+
+  return { avg, best, avgRel, topFriend, totals, title, tags: tags.slice(0, 5), summary, focusWord, levels, track, works };
 }
